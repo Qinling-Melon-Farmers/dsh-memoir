@@ -2,6 +2,24 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.9.7] - 2026-12-05
+
+### 中文
+
+- 适配 DSH `0.2.3-alpha.3`，继续支持 `0.2.2-rc.5`。只对已验证的 alpha.3 增加明确版本声明；运行该宿主需满足其 Node `^24.22.3 || >=26.13.1` 要求。来源导航使用宿主会话导航，不再传入不合法的空字符串焦点；已打开会话的当前页签由宿主管理。
+- 设置保存及复位在跨进程锁内重读，稀疏修改与磁盘最新值合并；读取时刷新其他宿主的修改并通知运行时订阅者。GUI 只提交改动字段，以内容 revision 检测旧窗口保存/复位并返回明确冲突，不覆盖已保存设置。当前 revision 作用于整份文件；不同字段发生并发编辑时也可能要求刷新重试。
+- 损坏、未来格式和不可读设置文件禁止写入/复位，保留原件；启动和读取继续使用最近有效值或默认值。文件格式保持 v3；旧客户端未携带 revision 的请求仍可使用，不具有跨窗口编辑冲突保护。
+- 增加真实多进程设置测试及 alpha SDK 门禁，覆盖工具执行、独立蒸馏回合、字面量注入和 JSONL / SQLite 冷重开。历史恢复 CLI **尚不支持 alpha.3**，仍会拒绝未经审阅后端；此限制独立于日常记忆能力。
+- 工作区独立设置尚未加入，本轮先补全全局设置一致性的基础。
+
+### English
+
+- Support DSH `0.2.3-alpha.3` while retaining `0.2.2-rc.5`. Only the tested alpha.3 prerelease is explicitly admitted; that host requires Node `^24.22.3 || >=26.13.1`. Source links use host session navigation instead of an invalid empty focus; the host retains the selected tab of an already-open session.
+- Settings saves/resets reread under a cross-process lock; sparse changes merge into the latest disk state. Reads refresh external changes and notify runtime subscribers. The GUI submits changed fields with a content revision and rejects stale saves/resets. Revisions cover the whole document, so concurrent edits to different fields may also require a refresh.
+- Unreadable, malformed or future-format settings cannot be overwritten/reset. Startup and reads retain the last valid state or defaults. Format v3 is unchanged; legacy requests without a revision remain supported but do not detect stale editor conflicts.
+- Add real multi-process settings tests and an alpha SDK gate for tools, independent distillation turns, literal prompts and JSONL / SQLite cold reopen. Historical repair **does not support alpha.3** and continues to reject unreviewed backends independently of everyday memory support.
+- Workspace-specific settings are not included yet; this change establishes consistent global settings first.
+
 ## [0.9.6] - 2026-11-19
 
 ### 中文

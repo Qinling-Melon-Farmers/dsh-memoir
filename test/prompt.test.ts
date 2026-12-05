@@ -54,7 +54,7 @@ async function hostFixture(t: TestContext, f: ReturnType<typeof fixture>) {
   new SessionStore(root)
   await mountAgentRegistry(root)
   new LlmRuntime(root)
-  new SystemPrompt(root, { includeHarnessIdentity: false })
+  await root.plugin(SystemPrompt, { includeHarnessIdentity: false })
   await mountNativeTools(root)
   const loop = await mountAgentLoop(root)
   const routes: WebRoute[] = []
@@ -101,7 +101,8 @@ function snapshotRecord(f: ReturnType<typeof fixture>, key: string) {
 test('SDK without the literal flag rejects memory templates after assembly; registered variables expand', async (t) => {
   const root = new Context()
   t.after(() => root.fiber.dispose())
-  new SystemPrompt(root, { includeHarnessIdentity: false })
+  new SessionProjectionRegistry(root)
+  await root.plugin(SystemPrompt, { includeHarnessIdentity: false })
   root.systemPrompt.variable('cwd', () => ENV_CWD)
   root.systemPrompt.variable('unset', () => undefined)
   let source = ''

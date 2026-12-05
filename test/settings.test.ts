@@ -23,7 +23,7 @@ test('MemoirSettingsStore persists complete Web overrides and resets to startup 
   const path = makeTempStorePath()
   try {
     const store = new MemoirSettingsStore(defaults, path)
-    assert.deepEqual(store.get(), { settings: defaults, source: 'profile' })
+    assert.deepEqual(store.get(), { settings: defaults, source: 'profile', revision: 'profile' })
 
     let notifications = 0
     const unsubscribe = store.subscribe(() => { notifications += 1 })
@@ -54,7 +54,7 @@ test('MemoirSettingsStore persists complete Web overrides and resets to startup 
 
     const reloaded = new MemoirSettingsStore(defaults, path)
     assert.deepEqual(reloaded.get(), resaved)
-    assert.deepEqual(reloaded.reset(), { settings: defaults, source: 'profile' })
+    assert.deepEqual(reloaded.reset(), { settings: defaults, source: 'profile', revision: 'profile' })
     assert.equal(existsSync(path), false)
     unsubscribe()
   } finally {
@@ -90,7 +90,7 @@ test('settings resolution and startup tolerate malformed optional files', () => 
   try {
     writeFileSync(path, '{broken', 'utf8')
     const store = new MemoirSettingsStore(defaults, path)
-    assert.deepEqual(store.get(), { settings: defaults, source: 'profile' })
+    assert.deepEqual(store.get(), { settings: defaults, source: 'profile', revision: 'profile' })
     assert.equal(readFileSync(path, 'utf8'), '{broken', 'malformed optional settings remain untouched')
   } finally {
     rmSync(path, { force: true })

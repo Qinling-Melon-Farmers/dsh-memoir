@@ -302,23 +302,25 @@ test('withFileLock conservatively reclaims an old dead-owner lock', () => {
   }
 })
 
-test('v2 entries migrate to lifecycle defaults and first mutation persists the current format', () => {
+test('v2 entries migrate to lifecycle defaults and first mutation persists the current format', (t) => {
+  const ws = makeTempWorkspace()
+  t.after(ws.cleanup)
   const path = makeTempStorePath()
   writeFileSync(path, JSON.stringify({
     version: 2,
-    projects: { 'C:\\legacy': { path: 'C:\\legacy', title: 'legacy', updatedAt: 1, entries: [{ id: 'old-id', section: 'work', content: 'old', time: 1 }] } },
+    projects: { [ws.cwd]: { path: ws.cwd, title: 'legacy', updatedAt: 1, entries: [{ id: 'old-id', section: 'work', content: 'old', time: 1 }] } },
   }))
   const store = new MemoirStore(path)
-  const old = store.entries('C:\\legacy')[0]!
+  const old = store.entries(ws.cwd)[0]!
   assert.equal(old.id, 'old-id')
   assert.equal(old.importance, 3)
   assert.equal(old.pinned, false)
   assert.equal(old.status, 'active')
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).version, 2, 'startup read does not rewrite the legacy file')
-  store.record('C:\\legacy', { section: 'lessons', content: 'new', importance: 5, pinned: true, supersedes: ['old-id'] })
+  store.record(ws.cwd, { section: 'lessons', content: 'new', importance: 5, pinned: true, supersedes: ['old-id'] })
   const persisted = JSON.parse(readFileSync(path, 'utf8')) as { version: number; projects: Record<string, { entries: Array<{ id: string; status: string }> }> }
   assert.equal(persisted.version, FORMAT_VERSION)
-  assert.equal(persisted.projects['c:/legacy']?.entries.find((entry) => entry.id === 'old-id')?.status, 'superseded')
+  assert.equal(Object.values(persisted.projects)[0]?.entries.find((entry) => entry.id === 'old-id')?.status, 'superseded')
 })
 
 test('two store instances mutating one file lose no updates', () => {

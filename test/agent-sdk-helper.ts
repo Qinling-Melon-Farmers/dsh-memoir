@@ -9,12 +9,15 @@ export async function mountAgentRegistry(ctx: Context): Promise<void> {
 }
 
 export async function mountNativeTools(ctx: Context): Promise<void> {
-  new ToolRuntime(ctx)
+  await ctx.plugin(ToolRuntime)
   // rc5 executes tools itself and has no executor package. New SDKs require
   // the official plugin for both model-facing schemas and real execution.
   if ('setExecutor' in ctx.tools) {
     const nativeExecutorPackage = '@deepseek-ai/dsh-tool-executor-native'
     await ctx.plugin(await import(nativeExecutorPackage))
+  } else if ('setRoot' in ctx.tools) {
+    const nativeRegistryPackage = '@deepseek-ai/dsh-tool-registry-native'
+    await ctx.plugin(await import(nativeRegistryPackage))
   }
 }
 

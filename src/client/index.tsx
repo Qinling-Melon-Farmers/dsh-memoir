@@ -57,7 +57,6 @@ function ConversationMemoirView({
   useSessions,
   viewRequest,
   completeViewRequest,
-  openView,
 }: ConvViewProps & NativeGlobalProps & {
   api: MemoirApi
   ctx: Context
@@ -85,7 +84,9 @@ function ConversationMemoirView({
         t={t}
         announceOnOpen
         openSource={(sourceSessionId) => {
-          if (sourceSessionId === sessionId) openView('chat', '')
+          // Session navigation has a stable public contract. Do not fabricate
+          // an empty entity focus: alpha.3 accepts typed entities only.
+          // The shell owns the selected tab of an already-open session.
           ctx.uiWorkspace.openSession(sourceSessionId as SessionId)
         }}
       />

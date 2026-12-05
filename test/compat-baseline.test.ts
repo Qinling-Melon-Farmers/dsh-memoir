@@ -75,6 +75,7 @@ function satisfiesComparator(version: SemVer, op: '>=' | '<', bound: SemVer): bo
 }
 
 function satisfiesClause(version: SemVer, clause: string): boolean {
+  if (/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(clause)) return compareVersions(version, parseVersion(clause)) === 0
   // npm rule: a prerelease only satisfies a clause set when some comparator in
   // it shares the version's [major, minor, patch] tuple and itself has a prerelease.
   if (version.pre.length > 0) {
@@ -93,6 +94,14 @@ function satisfiesRange(range: string, version: string): boolean {
   const parsed = parseVersion(version)
   return range.split('||').some((clause) => satisfiesClause(parsed, clause.trim()))
 }
+
+test('alpha declaration admits the verified release and rejects untested prereleases', () => {
+  const range = packageJson.dsh!.engines!.dsh!
+  assert.equal(satisfiesRange(range, '0.2.3-alpha.3'), true)
+  for (const version of ['0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.3-rc.1']) {
+    assert.equal(satisfiesRange(range, version), false)
+  }
+})
 
 test('range matcher reproduces the npm prerelease decisions this release relies on', () => {
   const current = '>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1'

@@ -486,6 +486,8 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
   const [open, setOpen] = useState(defaultOpen)
   const [settings, setSettings] = useState<WireMemoirSettings | null>(null)
   const [source, setSource] = useState<'profile' | 'web'>('profile')
+  const [baseline, setBaseline] = useState<WireMemoirSettings | null>(null)
+  const [revision, setRevision] = useState<string | undefined>()
   const [draft, setDraft] = useState<Record<NumericSettingsKey, string>>({
     autoDistillEvery: '1',
     autoDistillCooldownMin: '0',
@@ -501,9 +503,11 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const applySnapshot = (snapshot: { settings: WireMemoirSettings; source: 'profile' | 'web' }) => {
+  const applySnapshot = (snapshot: { settings: WireMemoirSettings; source: 'profile' | 'web'; revision?: string }) => {
     setError(null)
     setSettings(snapshot.settings)
+    setBaseline(snapshot.settings)
+    setRevision(snapshot.revision)
     setSource(snapshot.source)
     setDraft(Object.fromEntries(NUMERIC_SETTINGS.map((key) => [key, String(snapshot.settings[key])])) as Record<NumericSettingsKey, string>)
   }
@@ -535,12 +539,17 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
     setBusy(true)
     setError(null)
     setMessage(null)
-    api.updateSettings({
+    const next: WireMemoirSettings = {
       language: settings.language,
       announceToAgent: settings.announceToAgent,
       autoDistill: settings.autoDistill,
       ...parsed,
-    })
+    }
+    const patch = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== baseline?.[key as keyof WireMemoirSettings]))
+    // Saving an unchanged form must neither overwrite another window nor send
+    // an invalid empty patch.
+    if (Object.keys(patch).length === 0) { setBusy(false); return }
+    api.updateSettings(patch, revision)
       .then((value) => {
         applySnapshot(value)
         setMessage(t('settings.saved'))
@@ -554,7 +563,7 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
     setBusy(true)
     setError(null)
     setMessage(null)
-    api.resetSettings()
+    api.resetSettings(revision)
       .then((value) => {
         applySnapshot(value)
         setMessage(t('settings.resetDone'))
@@ -643,6 +652,11 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
                 {error !== null ? <div className="memoir-error memoir-settings-feedback">{error}</div> : null}
                 {message !== null ? <div className="memoir-settings-success">{message}</div> : null}
                 <div className="memoir-form-actions">
+                  {error !== null ? <button type="button" className="memoir-iconbtn" disabled={busy} onClick={() => {
+                    setBusy(true)
+                    setMessage(null)
+                    api.settings().then(applySnapshot).catch((e: Error) => setError(`${t('settings.loadFailed')}: ${e.message}`)).finally(() => setBusy(false))
+                  }}>{t('settings.reload')}</button> : null}
                   <button type="button" className="memoir-iconbtn" disabled={busy || source === 'profile'} onClick={reset}>{t('settings.reset')}</button>
                   <button type="button" className="memoir-primary" disabled={busy} onClick={save}>{t('settings.save')}</button>
                 </div>

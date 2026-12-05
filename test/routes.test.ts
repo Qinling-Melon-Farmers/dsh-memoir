@@ -205,6 +205,7 @@ test('settings route reads, persists, validates, and resets the live auto-distil
     assert.deepEqual(initial.envelope.value, {
       settings: DEFAULT_MEMOIR_SETTINGS,
       source: 'profile',
+      revision: 'profile',
     })
 
     const saved = await callRoute(handler, {
@@ -227,6 +228,19 @@ test('settings route reads, persists, validates, and resets the live auto-distil
     assert.equal(provider.get().settings.autoDistillEvery, 3)
     assert.equal(provider.get().settings.announceToAgent, false)
     assert.equal(provider.get().settings.hotMemoryTokens, 600)
+
+    const stale = await callRoute(handler, {
+      method: 'PATCH', url: '/api/dsh-memoir/settings',
+      headers: { ...JSON_HEADERS, 'if-match': 'profile' },
+      body: JSON.stringify({ autoDistillEvery: 9 }),
+    })
+    assert.equal(stale.status, 409)
+    assert.equal(provider.get().settings.autoDistillEvery, 3)
+    const staleReset = await callRoute(handler, {
+      method: 'DELETE', url: '/api/dsh-memoir/settings',
+      headers: { ...JSON_HEADERS, 'if-match': 'profile' }, body: '{}',
+    })
+    assert.equal(staleReset.status, 409)
 
     const invalid = await callRoute(handler, {
       method: 'PUT',

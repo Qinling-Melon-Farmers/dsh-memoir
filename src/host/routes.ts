@@ -15,7 +15,7 @@ import { MEMOIR_STATUSES, SECTIONS, SECTION_KEYS, projectKey, projectTitle, vali
 import type { CacheStats, EntryPayload, EntryUpdate, MemoirEntry, MemoirStatus, MemoirStore } from './store.js'
 import type { RetrievalDiagnostics, RetrievalEngine } from './retrieval.js'
 import { governedRecord, type RecordResolution } from './governance.js'
-import { validateMemoirSettingsPatch } from './settings.js'
+import { SettingsConflictError, validateMemoirSettingsPatch } from './settings.js'
 import type { MemoirSettingsPatch, MemoirSettingsSnapshot } from './settings.js'
 import { hostCopy } from './i18n.js'
 import type { MemoirLanguage } from './languages.js'
@@ -57,8 +57,8 @@ export type HotMemoryProvider = (path: string) => { text: string; selected: Memo
 /** Runtime settings exposed to the same-origin Web panel. */
 export interface MemoirSettingsProvider {
   get(): MemoirSettingsSnapshot
-  update(patch: MemoirSettingsPatch): MemoirSettingsSnapshot
-  reset(): MemoirSettingsSnapshot
+  update(patch: MemoirSettingsPatch, revision?: string): MemoirSettingsSnapshot
+  reset(revision?: string): MemoirSettingsSnapshot
 }
 
 export interface Envelope<T = unknown> {
@@ -320,20 +320,30 @@ export function makeRoutes(
         json(res, FAIL(NOT_FOUND), 404)
         return
       }
-      if (method === 'PUT') {
-        const validation = validateMemoirSettingsPatch(payload, settings.get().settings)
-        if (validation !== undefined) {
-          json(res, FAIL({ code: 'bad-request', message: validation }), 400)
+      const expectedRevision = req.headers['if-match']
+      if (Array.isArray(expectedRevision)) {
+        json(res, FAIL(BAD_REQUEST), 400)
+        return
+      }
+      try {
+        if (method === 'PUT' || method === 'PATCH') {
+          const validation = validateMemoirSettingsPatch(payload, settings.get().settings)
+          if (validation !== undefined) {
+            json(res, FAIL({ code: 'bad-request', message: validation }), 400)
+            return
+          }
+          json(res, OK(settings.update(payload as MemoirSettingsPatch, expectedRevision)))
           return
         }
-        json(res, OK(settings.update(payload as MemoirSettingsPatch)))
-        return
+        if (method === 'DELETE') {
+          json(res, OK(settings.reset(expectedRevision)))
+          return
+        }
+        json(res, FAIL(METHOD), 405)
+      } catch (error) {
+        const conflict = error instanceof SettingsConflictError
+        json(res, FAIL({ code: conflict ? 'conflict' : 'settings-save-failed', message: error instanceof Error ? error.message : 'Settings save failed' }), conflict ? 409 : 400)
       }
-      if (method === 'DELETE') {
-        json(res, OK(settings.reset()))
-        return
-      }
-      json(res, FAIL(METHOD), 405)
       return
     }
     if (pathname !== '/api/dsh-memoir/entries') {

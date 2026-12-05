@@ -1,5 +1,5 @@
-/** Offline release notice for 0.9.6 (2026-11-19). This key stores no workspace or memory data. */
-export const ANNOUNCEMENT_VERSION = '0.9.6'
+/** Offline release notice for 0.9.7 (2026-12-05). This key stores no workspace or memory data. */
+export const ANNOUNCEMENT_VERSION = '0.9.7'
 export const ANNOUNCEMENT_KEY = 'dsh-memoir:announcement:last-acknowledged'
 const EVENT = 'dsh-memoir:announcement-acknowledged'
 const acknowledged = new WeakMap<Window, string>()

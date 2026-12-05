@@ -37,7 +37,7 @@ for (const ending of ['receipt', 'empty', 'failed-tool', 'canceled'] as const) {
     new SessionStore(ctx)
     await mountAgentRegistry(ctx)
     new LlmRuntime(ctx)
-    new SystemPrompt(ctx, {})
+    await ctx.plugin(SystemPrompt, {})
     await mountNativeTools(ctx)
     ctx.llm.registerAdapter(['fixture'], new Adapter())
     ctx.tools.register(defineTool({

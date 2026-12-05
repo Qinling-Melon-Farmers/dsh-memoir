@@ -153,6 +153,7 @@ export interface WireMemoirSettings {
 export interface WireMemoirSettingsSnapshot {
   settings: WireMemoirSettings
   source: 'profile' | 'web'
+  revision?: string
 }
 
 /** v0.5.3 source compatibility aliases. */
@@ -244,20 +245,20 @@ export class MemoirApi {
   }
 
   /** Persist and immediately apply the complete runtime policy. */
-  async updateSettings(settings: WireMemoirSettings): Promise<WireMemoirSettingsSnapshot> {
+  async updateSettings(settings: Partial<WireMemoirSettings>, revision?: string): Promise<WireMemoirSettingsSnapshot> {
     const response = await this.fetchImpl('/api/dsh-memoir/settings', {
       method: 'PUT',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(revision === undefined ? {} : { 'if-match': revision }) },
       body: JSON.stringify(settings),
     })
     return readEnvelope(response) as Promise<WireMemoirSettingsSnapshot>
   }
 
   /** Remove the Web override and restore the profile defaults captured at boot. */
-  async resetSettings(): Promise<WireMemoirSettingsSnapshot> {
+  async resetSettings(revision?: string): Promise<WireMemoirSettingsSnapshot> {
     const response = await this.fetchImpl('/api/dsh-memoir/settings', {
       method: 'DELETE',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(revision === undefined ? {} : { 'if-match': revision }) },
       body: '{}',
     })
     return readEnvelope(response) as Promise<WireMemoirSettingsSnapshot>

@@ -30,6 +30,7 @@ export type MemoirSettingsPatch = Partial<MemoirSettings>;
 export interface MemoirSettingsSnapshot {
     settings: MemoirSettings;
     source: 'profile' | 'web';
+    revision?: string;
 }
 /** Backwards-compatible type names retained for the v0.5.3 internal API. */
 export type AutoDistillSettings = MemoirSettings;
@@ -52,15 +53,21 @@ export declare class MemoirSettingsStore {
     private readonly defaults;
     private value;
     private persisted;
+    private revision;
     private readonly listeners;
     constructor(defaults: MemoirSettings, path?: string);
     get(): MemoirSettingsSnapshot;
+    private snapshot;
     subscribe(listener: (snapshot: MemoirSettingsSnapshot) => void): () => void;
-    update(patch: MemoirSettingsPatch): MemoirSettingsSnapshot;
-    reset(): MemoirSettingsSnapshot;
+    update(patch: MemoirSettingsPatch, expectedRevision?: string): MemoirSettingsSnapshot;
+    reset(expectedRevision?: string): MemoirSettingsSnapshot;
+    private mutate;
     private emit;
-    private load;
+    private refresh;
     private save;
+}
+export declare class SettingsConflictError extends Error {
+    constructor(language: MemoirLanguage);
 }
 /** v0.5.3 compatibility export. */
 export { MemoirSettingsStore as AutoDistillSettingsStore };

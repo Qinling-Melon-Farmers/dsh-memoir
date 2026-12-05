@@ -12,19 +12,21 @@ No embeddings, vector database or cloud memory service. The npm package bundles 
 
 ## Quick installation
 
-Current release: **0.9.6 (2026-11-19)**, supporting **DSH `0.2.2-rc.3` / Node.js `>=24.9.0`**. This release does not migrate memory, settings or snapshots. Back up DSH_HOME before upgrading; affected historical logs require separate recovery below.
+**0.9.7** adds DSH `0.2.3-alpha.3` support and protection against stale settings saves. Alpha.3 requires Node `^24.22.3 || >=26.13.1`; historical log repair does not support that alpha backend.
+
+Current release: **0.9.7 (2026-12-05)**, supporting **DSH `0.2.2-rc.3` / Node.js `>=24.9.0`**. This release does not migrate memory, settings or snapshots. Back up DSH_HOME before upgrading; affected historical logs require separate recovery below.
 
 **Web:** install or update the CLI, then add the plugin to the `web` profile:
 
 ```sh
 npm install --global @deepseek-ai/dsh@0.2.2-rc.3
-dsh plugin --profile web add dsh-memoir@0.9.6
+dsh plugin --profile web add dsh-memoir@0.9.7
 ```
 
-**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.9.6` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
+**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.9.7` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
 
 ```sh
-dsh plugin --profile desktop add dsh-memoir@0.9.6
+dsh plugin --profile desktop add dsh-memoir@0.9.7
 ```
 
 Web and Desktop manage plugin installation and activation separately. They share memory and settings files when using the same DSH_HOME and data paths; different homes or machines do not sync automatically. Reload the plugin after installation or upgrade, restarting the relevant `dsh web` or desktop application if needed. Refreshing a page alone does not reload host plugins. If the UI is missing, check the profile and host version first.
@@ -180,9 +182,9 @@ DSH_HOME defaults to `~/.dsh`; use the actual configured paths when customized.
 | `<project>/PROJECT_MEMORY.md` | Readable JSON projection that you may commit to Git |
 
 - The plugin has no separate cloud memory service and makes no additional memory or workspace-path uploads. Content read through tools or injected into prompts enters the current model's context. You decide whether sensitive Markdown belongs in Git.
-- Panel memory writes require a trusted active workspace or existing project bucket; submitting an arbitrary absolute path grants no write access. Cross-process memory-store writes take an exclusive lock and reread disk inside it, with conservative dead-writer lock recovery. Settings files lack cross-process refresh and conflict detection; avoid changing settings from multiple hosts at once. Windows path keys are case-normalized while display paths stay unchanged.
+- Panel memory writes require a trusted active workspace or existing project bucket; submitting an arbitrary absolute path grants no write access. Cross-process memory-store writes take an exclusive lock and reread disk inside it, with conservative dead-writer lock recovery. Starting with 0.9.7, settings reread and merge under a lock, and reads refresh changes saved by other hosts. The GUI detects whole-document revision conflicts and rejects stale saves/resets. Use “Reload settings (discard local edits)” to continue. Legacy clients without revision headers can still save but do not detect stale editor conflicts. Windows path keys are case-normalized while display paths stay unchanged.
 - Future store formats, read errors and failed corrupt-file backups fail closed, refusing further loading/overwriting. A fresh store is allowed only after preserving the damaged original. Temporary Windows rename failures receive bounded retries and still surface when exhausted.
-- Before upgrades, back up memory JSON, settings, snapshots and project Markdown. Plugin upgrades or removal do not delete them automatically; 0.9.6 does not migrate their formats. DSH session migration is separate: back up all of DSH_HOME, as older hosts may not read migrated sessions.
+- Before upgrades, back up memory JSON, settings, snapshots and project Markdown. Plugin upgrades or removal do not delete them automatically; 0.9.7 does not migrate their formats. DSH session migration is separate: back up all of DSH_HOME, as older hosts may not read migrated sessions.
 
 ### Snapshot retention and cleanup
 
@@ -192,7 +194,7 @@ Old sessions whose snapshots are already lost can only establish a baseline from
 
 ### When an old session will not reopen (#14)
 
-**Invalid receipts written by 0.8.1–0.9.0 can prevent reopening; upgrading Memoir or DSH does not repair historical logs automatically.** Prevention starts in 0.9.1 and is retained in 0.9.6. Template-literal protection does not repair arbitrary old logs either.
+**Invalid receipts written by 0.8.1–0.9.0 can prevent reopening; upgrading Memoir or DSH does not repair historical logs automatically.** Prevention starts in 0.9.1 and is retained in 0.9.7. Template-literal protection does not repair arbitrary old logs either.
 
 Follow the [session recovery guide](./SESSION_RECOVERY.md#english) using the bundled npm `dsh-memoir-repair` command. Stop writes from the affected old plugin and upgrade to a compatible fixed version first. Audit one explicitly named file read-only; only after every Web/CLI/Desktop/background host exits and an independent backup exists, apply explicitly with `--apply --host-stopped`. Disabling automatic distillation alone does not stop manual writes.
 
@@ -205,12 +207,12 @@ Apply holds the official session lease with hosts stopped throughout: a same-log
 <details>
 <summary>Expand host ranges, older plugin lines and upgrade limits</summary>
 
-0.9.6's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
+0.9.7's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
 
 | Pinned Memoir | DSH range | Notes |
 | --- | --- | --- |
-| `0.9.6` | Range above; development baseline `0.2.2-rc.3` | Current release; memory/settings/snapshot formats unchanged |
-| `0.9.5` | Range above; development baseline `0.2.2-rc.1` | Older release; recovery CLI does not support rc.2 / rc.3 |
+| `0.9.7` | Range above; development baseline `0.2.2-rc.3` | Current release; memory/settings/snapshot formats unchanged |
+| `0.9.5` | Range above excluding `0.2.3-alpha.3`; development baseline `0.2.2-rc.1` | Older release; recovery CLI does not support rc.2 / rc.3 |
 | `0.9.4` | `>=0.2.0-rc.1 <0.3.0-0 \|\| >=0.2.1-alpha.1 <0.2.1` | Historical SDK baseline `0.2.1-rc.5`; no 0.2.2-rc.1 adaptation |
 | `0.8.2` | `>=0.1.7-rc.1 <0.1.8-0` | Older 0.1.7 line, still affected by #14 |
 | `0.7.1` | `>=0.1.5-rc.1 <0.1.6-0` | Older 0.1.5 line; fixes snapshots after restart/RAM eviction |

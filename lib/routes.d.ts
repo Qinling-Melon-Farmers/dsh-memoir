@@ -61,8 +61,8 @@ export type HotMemoryProvider = (path: string) => {
 /** Runtime settings exposed to the same-origin Web panel. */
 export interface MemoirSettingsProvider {
     get(): MemoirSettingsSnapshot;
-    update(patch: MemoirSettingsPatch): MemoirSettingsSnapshot;
-    reset(): MemoirSettingsSnapshot;
+    update(patch: MemoirSettingsPatch, revision?: string): MemoirSettingsSnapshot;
+    reset(revision?: string): MemoirSettingsSnapshot;
 }
 export interface Envelope<T = unknown> {
     ok: boolean;

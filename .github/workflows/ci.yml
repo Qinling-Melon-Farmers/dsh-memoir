@@ -124,6 +124,8 @@ jobs:
             advisory: false
           - sdk: 0.2.2-rc.5
             advisory: false
+          - sdk: 0.2.3-alpha.3
+            advisory: false
     continue-on-error: ${{ matrix.advisory }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -157,4 +159,4 @@ jobs:
       - name: Test
         env:
           DSH_COMPAT_SWAP: ${{ matrix.sdk }}
-        run: pnpm test
+        run: pnpm run build && node scripts/test-compat.mjs

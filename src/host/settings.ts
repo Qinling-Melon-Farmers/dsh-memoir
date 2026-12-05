@@ -9,13 +9,14 @@
  * when the plugin mounted.
  */
 
-import { existsSync, readFileSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, unlinkSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { resolveDshHome } from './dsh-home.js'
 import { DEFAULT_MEMOIR_LANGUAGE, hostCopy, resolveMemoirLanguage } from './i18n.js'
 import type { MemoirLanguage } from './i18n.js'
 import { isMemoirLanguage } from './languages.js'
-import { writeFileAtomic } from './store.js'
+import { withFileLock, writeFileAtomic } from './store.js'
 
 export const SETTINGS_VERSION = 3
 const LEGACY_SETTINGS_VERSIONS = new Set([1, 2])
@@ -42,6 +43,7 @@ export type MemoirSettingsPatch = Partial<MemoirSettings>
 export interface MemoirSettingsSnapshot {
   settings: MemoirSettings
   source: 'profile' | 'web'
+  revision?: string
 }
 
 interface MemoirSettingsFile extends MemoirSettings {
@@ -168,19 +170,26 @@ export class MemoirSettingsStore {
   private readonly defaults: MemoirSettings
   private value: MemoirSettings
   private persisted = false
+  private revision = 'profile'
   private readonly listeners = new Set<(snapshot: MemoirSettingsSnapshot) => void>()
 
   constructor(defaults: MemoirSettings, path = defaultSettingsPath()) {
     this.path = path
     this.defaults = resolveMemoirSettings(defaults, DEFAULT_MEMOIR_SETTINGS)
     this.value = { ...this.defaults }
-    this.load()
+    this.refresh()
   }
 
   get(): MemoirSettingsSnapshot {
+    this.refresh()
+    return this.snapshot()
+  }
+
+  private snapshot(): MemoirSettingsSnapshot {
     return {
       settings: { ...this.value },
       source: this.persisted ? 'web' : 'profile',
+      revision: this.revision,
     }
   }
 
@@ -191,34 +200,62 @@ export class MemoirSettingsStore {
     }
   }
 
-  update(patch: MemoirSettingsPatch): MemoirSettingsSnapshot {
-    const validation = validateMemoirSettingsPatch(patch, this.value)
-    if (validation !== undefined) throw new TypeError(validation)
-    const next = resolveMemoirSettings({ ...this.value, ...patch }, this.defaults)
-    this.save(next)
-    this.value = next
-    this.persisted = true
-    return this.emit()
+  update(patch: MemoirSettingsPatch, expectedRevision?: string): MemoirSettingsSnapshot {
+    return this.mutate(expectedRevision, () => {
+      const validation = validateMemoirSettingsPatch(patch, this.value)
+      if (validation !== undefined) throw new TypeError(validation)
+      this.save(resolveMemoirSettings({ ...this.value, ...patch }, this.defaults))
+    })
   }
 
-  reset(): MemoirSettingsSnapshot {
-    if (existsSync(this.path)) unlinkSync(this.path)
-    this.value = { ...this.defaults }
-    this.persisted = false
-    return this.emit()
+  reset(expectedRevision?: string): MemoirSettingsSnapshot {
+    return this.mutate(expectedRevision, () => {
+      try { unlinkSync(this.path) } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    })
+  }
+
+  private mutate(expectedRevision: string | undefined, action: () => void): MemoirSettingsSnapshot {
+    mkdirSync(dirname(this.path), { recursive: true })
+    const before = this.revision
+    try {
+      return withFileLock(this.path + '.lock', () => {
+        this.refresh(true, false)
+        if (expectedRevision !== undefined && expectedRevision !== this.revision) {
+          throw new SettingsConflictError(this.value.language)
+        }
+        action()
+        this.refresh(true, false)
+        return this.snapshot()
+      })
+    } finally {
+      if (before !== this.revision) this.emit()
+    }
   }
 
   private emit(): MemoirSettingsSnapshot {
-    const snapshot = this.get()
+    const snapshot = this.snapshot()
     for (const listener of [...this.listeners]) listener(snapshot)
     return snapshot
   }
 
-  private load(): void {
-    if (!existsSync(this.path)) return
+  private refresh(strict = false, notify = true): void {
+    const before = this.revision
     try {
-      const parsed = JSON.parse(readFileSync(this.path, 'utf8')) as Record<string, unknown>
-      if (parsed.version !== SETTINGS_VERSION && !LEGACY_SETTINGS_VERSIONS.has(parsed.version as number)) return
+      let raw: string
+      try { raw = readFileSync(this.path, 'utf8') } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        this.value = { ...this.defaults }
+        this.persisted = false
+        this.revision = 'profile'
+        if (notify && before !== this.revision) this.emit()
+        return
+      }
+      const revision = createHash('sha256').update(raw).digest('hex')
+      if (revision === this.revision) return
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      if (!parsed || (parsed.version !== SETTINGS_VERSION && !LEGACY_SETTINGS_VERSIONS.has(parsed.version as number))) throw new Error('settings format')
       const candidate = parsed.version === 1
         ? {
             autoDistill: parsed.autoDistill,
@@ -229,18 +266,37 @@ export class MemoirSettingsStore {
         : Object.fromEntries(ALLOWED_FIELDS
             .filter((key) => Object.prototype.hasOwnProperty.call(parsed, key))
             .map((key) => [key, parsed[key]]))
-      if (validateMemoirSettingsPatch(candidate, this.defaults) !== undefined) return
+      if (validateMemoirSettingsPatch(candidate, this.defaults) !== undefined) throw new Error('settings values')
       this.value = resolveMemoirSettings(candidate, this.defaults)
       this.persisted = true
+      this.revision = revision
     } catch {
-      // A malformed optional settings file must not prevent DSH from booting.
-      // It remains untouched until the user explicitly saves or resets it.
+      // Boot/read retain the last good value; mutations must never destroy an
+      // unreadable, future-version or malformed document.
+      if (strict) throw new Error({
+        zh: '设置文件不可读或格式不受支持；已保留原件，请检查文件后重试。',
+        en: 'Settings are unreadable or unsupported; the original file was preserved. Check it before retrying.',
+        de: 'Die Einstellungen sind nicht lesbar oder werden nicht unterstützt. Die Originaldatei wurde beibehalten. Bitte prüfen und erneut versuchen.',
+        ru: 'Настройки недоступны или имеют неподдерживаемый формат. Исходный файл сохранён. Проверьте его и повторите попытку.',
+      }[this.value.language])
     }
+    if (notify && before !== this.revision) this.emit()
   }
 
   private save(value: MemoirSettings): void {
     const file: MemoirSettingsFile = { version: SETTINGS_VERSION, ...value }
     writeFileAtomic(this.path, JSON.stringify(file, null, 2) + '\n')
+  }
+}
+
+export class SettingsConflictError extends Error {
+  constructor(language: MemoirLanguage) {
+    super({
+      zh: '设置已在其他窗口修改，请刷新后重试。',
+      en: 'Settings changed in another window. Refresh and retry.',
+      de: 'Die Einstellungen wurden in einem anderen Fenster geändert. Bitte aktualisieren und erneut versuchen.',
+      ru: 'Настройки изменены в другом окне. Обновите страницу и повторите попытку.',
+    }[language])
   }
 }
 

@@ -137,6 +137,13 @@ test('main and sidebar render isolated projects, tabs, scroll state and safe bil
     assert.equal(writes.length, 0, 'mounting every entry never saves defaults')
     const nativeSave = pluginPage.querySelector<HTMLButtonElement>('.memoir-form-actions .memoir-primary')!
     await act(async () => nativeSave.click())
+    assert.deepEqual(writes, [], 'saving an unchanged form never sends a stale whole-form update')
+    const language = pluginPage.querySelector<HTMLSelectElement>('select')!
+    await act(async () => {
+      language.value = 'de'
+      language.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    })
+    await act(async () => nativeSave.click())
     assert.deepEqual(writes, ['PUT /api/dsh-memoir/settings'], 'native page uses the existing SSOT endpoint')
     await act(async () => side.querySelector<HTMLButtonElement>('.memoir-source-link')!.click())
     assert.deepEqual(opened, ['source-/private-project-B'])

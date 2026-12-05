@@ -12,11 +12,21 @@ import { apply } from '../lib/index.js'
 import { registerActivity } from '../lib/activity.js'
 import { MemoirStore } from '../lib/store.js'
 import { makeTempWorkspace } from './helpers.ts'
-import { mountJsonlPersistence } from './session-sdk-helper.ts'
+import { mountJsonlPersistence, sessionSdk } from './session-sdk-helper.ts'
 import { mountAgentLoop, mountAgentRegistry, mountNativeTools } from './agent-sdk-helper.ts'
 
-for (const compression of ['none', 'zstd'] as const) for (const outcome of ['record', 'update', 'unresolved', 'failed'] as const) {
-  test(`official tool results survive live JSONL ${compression} persistence and cold reopen: ${outcome}`, { timeout: 15_000 }, async () => {
+type BackendKind = 'none' | 'zstd' | 'sqlite'
+const backendKinds: BackendKind[] = ['none', 'zstd']
+if (process.env.DSH_COMPAT_SWAP === '0.2.3-alpha.3') backendKinds.push('sqlite')
+async function mountPersistence(ctx: Context, root: string, kind: BackendKind) {
+  if (kind !== 'sqlite') return mountJsonlPersistence(ctx, { root, compression: kind })
+  const module = await sessionSdk().load('@deepseek-ai/dsh-session-persistence-sqlite')
+  await module.apply(ctx, { root, compression: 'none', coldAfterDays: 0 })
+  return ctx.sessionPersistence
+}
+
+for (const compression of backendKinds) for (const outcome of ['record', 'update', 'unresolved', 'failed'] as const) {
+  test(`official tool results survive live ${compression === 'sqlite' ? 'SQLite' : `JSONL ${compression}`} persistence and cold reopen: ${outcome}`, { timeout: 15_000 }, async () => {
     const ws = makeTempWorkspace()
     const ctx = new Context(), coldCtx = new Context()
     try {
@@ -24,10 +34,10 @@ for (const compression of ['none', 'zstd'] as const) for (const outcome of ['rec
       new SessionStore(ctx)
       await mountAgentRegistry(ctx)
       new LlmRuntime(ctx)
-      new SystemPrompt(ctx, {})
+      await ctx.plugin(SystemPrompt, {})
       await mountNativeTools(ctx)
       const root = join(ws.cwd, 'sessions')
-      const backend = await mountJsonlPersistence(ctx, { root, compression })
+      const backend = await mountPersistence(ctx, root, compression)
       const storePath = join(ws.cwd, 'memory.json')
       const payload = { section: 'actions', title: 'Release protocol', content: 'Always run tests before publishing a package.' }
       const seed = outcome === 'unresolved' || outcome === 'update'
@@ -84,7 +94,7 @@ for (const compression of ['none', 'zstd'] as const) for (const outcome of ['rec
       // AgentLoop owns the write handle; real session/event routing must persist
       // every tool result. Never manually append snapshotEvents to fake routing.
       await backend.flush()
-      const coldBackend = await mountJsonlPersistence(coldCtx, { root, compression })
+      const coldBackend = await mountPersistence(coldCtx, root, compression)
       const reader = await coldBackend.open(agent.session.id, 'read')
       try {
         const read = await reader.read()
