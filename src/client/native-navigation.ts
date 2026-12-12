@@ -7,3 +7,9 @@ export function mainWorkspaceCwd(snapshot: Pick<SessionListState, 'byId'>): stri
   const main = Object.values(snapshot.byId).filter(session => (session.retainedBy.mainView ?? 0) > 0)
   return main.length === 1 ? main[0]!.cwd ?? '' : ''
 }
+
+/** Only the uniquely retained main conversation can identify a session here. */
+export function mainSessionId(snapshot: Pick<SessionListState, 'byId'>): string | undefined {
+  const main = Object.entries(snapshot.byId).filter(([, session]) => (session.retainedBy.mainView ?? 0) > 0)
+  return main.length === 1 ? main[0]![0] : undefined
+}

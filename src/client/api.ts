@@ -210,7 +210,25 @@ export interface RecordPayload {
 type FetchLike = (input: string, init?: RequestInit) => Promise<EnvelopeResponse>
 
 /** The browser half's only data entry point. */
+export type DistillKey = 'autoDistill' | 'autoDistillEvery' | 'autoDistillMinTools' | 'autoDistillCooldownMin'
+export interface WireScope {
+  revision: string
+  disabled: boolean
+  sessionDisabled: boolean | null
+  overrides: Partial<Pick<WireMemoirSettings, DistillKey>>
+}
+
 export class MemoirApi {
+  async scope(path: string, sessionId?: string, change?: WireScope): Promise<WireScope> {
+    const response = await this.fetchImpl('/api/dsh-memoir/scopes' + query({ path, sessionId }), change && {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'if-match': change.revision },
+      body: JSON.stringify({ disabled: change.disabled, overrides: change.overrides,
+        sessionDisabled: change.sessionDisabled ?? undefined }),
+    })
+    return readEnvelope(response) as Promise<WireScope>
+  }
+
   private readonly fetchImpl: FetchLike
 
   /**

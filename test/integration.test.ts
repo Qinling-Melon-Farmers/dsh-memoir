@@ -475,3 +475,79 @@ test('no snapshot manager: every assembly builds fresh (compat)', async () => {
   }
 })
 
+
+
+test('project and session opt-outs survive reload, protect frozen prompts, writes and global recall', async t => {
+  const a = makeTempWorkspace(), b = makeTempWorkspace()
+  t.after(() => { a.cleanup(); b.cleanup() })
+  const config = { settingsPath: join(a.cwd, 'settings.json'), storePath: join(a.cwd, 'memory.json'), language: 'en' as const }
+  const ctx = makeCtx()
+  await apply(ctx as unknown as Context, config)
+  const request = ctx.registeredRoutes[0]!.handler
+  const prompt = ctx.sections[0]!.text as (context: unknown) => string
+  const first = makeExec(a.cwd, 'a1'), other = makeExec(a.cwd, 'a2'), external = makeExec(b.cwd, 'b1')
+  const tool = (name: string) => ctx.registeredTools.find(tool => tool.name === name)!
+  await tool('memoir_record').execute({ section: 'work', content: 'private-albatross' }, first)
+  assert.match(prompt(first), /private-albatross/)
+  assert.match(prompt(other), /private-albatross/)
+  const url = '/api/dsh-memoir/scopes?path=' + encodeURIComponent(a.cwd) + '&sessionId=a1'
+  const save = (patch: unknown, revision = 'empty') => callRoute(request, {
+    url, method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': revision }, body: JSON.stringify(patch),
+  })
+  assert.equal((await callRoute(request, { url: url.replace('a1', 'unknown') })).status, 403)
+  assert.equal((await save({ overrides: { language: 'de' } })).status, 400)
+  assert.equal((await save({ overrides: { autoDistillEvery: 0 } })).status, 400)
+  const saved = await save({ sessionDisabled: true })
+  assert.equal(saved.status, 200)
+  assert.equal((await save({ disabled: true })).status, 409)
+  assert.equal(prompt(first), '')
+  assert.match(prompt(other), /private-albatross/)
+  for (const name of ['memoir_record', 'memoir_update', 'memoir_read']) {
+    const args = name === 'memoir_record' ? { section: 'work', content: 'blocked' } : name === 'memoir_update' ? { id: 'any', importance: 4 } : {}
+    await assert.rejects(tool(name).execute(args, first), /disabled/)
+  }
+  const fresh = makeCtx()
+  await apply(fresh as unknown as Context, config)
+  assert.equal((fresh.sections[0]!.text as typeof prompt)(first), '')
+  const read = (query: string) => tool('memoir_read').execute({ scope: 'all', query }, external)
+  assert.match(JSON.stringify(await read('albatross')), /private-albatross/)
+  const blocked = await save({ disabled: true, sessionDisabled: false }, (saved.envelope.value as { revision: string }).revision)
+  assert.equal(blocked.status, 200)
+  assert.equal(prompt(other), '')
+  assert.equal((fresh.sections[0]!.text as typeof prompt)(other), '')
+  for (const query of ['albatross', '']) assert.doesNotMatch(JSON.stringify(await read(query)), /private-albatross/)
+  assert.equal((await callRoute(request, { url: '/api/dsh-memoir/entries', method: 'POST',
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: a.cwd, section: 'work', content: 'blocked' }) })).status, 403)
+  assert.equal((await save({ disabled: false }, (blocked.envelope.value as { revision: string }).revision)).status, 200)
+  assert.match(prompt(first), /private-albatross/)
+})
+
+test('workspace frequency inherits live defaults and disabled sessions never enqueue followups', async t => {
+  const a = makeTempWorkspace(), b = makeTempWorkspace()
+  t.after(() => { a.cleanup(); b.cleanup() })
+  const ctx = makeCtx()
+  await applyTest(ctx)
+  const request = ctx.registeredRoutes[0]!.handler
+  const messages: string[] = []
+  const turn = (cwd: string, id: string, turn: number) => {
+    const agent = { ...makeExec(cwd, id, turn).agent!, followup: () => messages.push(id) }
+    ctx.listeners[0]!.listener({ agent, turn, signal: new AbortController().signal })
+  }
+  const url = '/api/dsh-memoir/scopes?path=' + encodeURIComponent(a.cwd) + '&sessionId=muted'
+  const prompt = ctx.sections[0]!.text as (context: unknown) => string
+  prompt(makeExec(a.cwd, 'muted'))
+  const set = await callRoute(request, { url, method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': 'empty' },
+    body: JSON.stringify({ sessionDisabled: true, overrides: { autoDistillEvery: 2 } }) })
+  assert.equal(set.status, 200)
+  turn(a.cwd, 'a', 1)
+  turn(b.cwd, 'b', 1)
+  turn(a.cwd, 'muted', 1)
+  turn(a.cwd, 'muted', 2)
+  turn(a.cwd, 'a', 2)
+  assert.deepEqual(messages, ['b', 'a'])
+  await callRoute(request, { url: '/api/dsh-memoir/settings', method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ autoDistill: false }) })
+  turn(a.cwd, 'a', 3)
+  turn(a.cwd, 'a', 4)
+  assert.deepEqual(messages, ['b', 'a'])
+})

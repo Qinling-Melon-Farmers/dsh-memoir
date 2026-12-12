@@ -1,8 +1,9 @@
+import { setupData, fixtureSession, split } from './session-sdk-helper.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
-import { Session, SessionId, SESSION_FORMAT_VERSION, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { ToolCallId, createUserMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
 import { ACTIVITY_KEY, activityProjection, registerActivity, emptyActivity, CALL_LIMIT, writeReceiptMeta } from '../lib/activity.js'
@@ -14,33 +15,39 @@ import { makeExec, makeTempWorkspace } from './helpers.ts'
 import { join } from 'node:path'
 
 function userEvent(data: ReturnType<typeof createUserMessage>): SessionEvent {
-  const session = Session.create(SessionId('source-fixture'), [], { id: SessionId('source-fixture'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
-  return session.append('user/message', data, { surfaceOp: 'append' })
+  return { type: 'user/message', data, surfaceOp: 'append', seq: SessionSeq(0), time: 1 } as SessionEvent
 }
 
 test('activity projection replays late registration, checkpoints and remounts without retaining content', async () => {
-  const session = Session.create(SessionId('late'), [], { id: SessionId('late'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
-  session.append('tool/call', { turn: 8, step: 1, callId: ToolCallId('root'), name: 'run_code', arguments: 'sensitive arguments' })
   const root = new Context()
+  await setupData(root)
+  const session = await fixtureSession(root, SessionId('late'), [], { id: SessionId('late'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
+  session.append('tool/call', { turn: 8, step: 1, callId: ToolCallId('root'), name: 'run_code', arguments: 'sensitive arguments' })
   const registry = new SessionProjectionRegistry(root)
   const handle = await registerActivity(registry)
   try {
     assert.equal(handle.stateOf(session).toolCalls, 1)
     session.append('tool/call', { turn: 8, step: 2, callId: ToolCallId('write'), name: 'memoir_record', arguments: '{}' })
-    const checkpoint = registry.checkpoint(session)
+    const legacy = registry as any
+    const checkpoint = split ? handle.stateOf(session) : legacy.checkpoint(session)
     assert.ok(!JSON.stringify(checkpoint).includes('sensitive'))
     const receipt = session.append('tool/result', { turn: 8, step: 2,
       message: createToolResultMessage({ callId: ToolCallId('write'), content: [], isError: false }), meta: writeReceiptMeta(true) }, { surfaceOp: 'append' })
     assert.equal(handle.stateOf(session).recorded, true)
     // Full replay and cold checkpoint replay have identical state.
-    const restored = registry.restore(checkpoint, [receipt], SessionLogOffset(Number(receipt.seq)), session.header, SessionLogOffset(0))
-    assert.equal((restored.checkpoint[ACTIVITY_KEY]?.val as { recorded: boolean }).recorded, true)
-    const frozen = registry.checkpoint(session)
-    const legacyCheckpoint = { [ACTIVITY_KEY]: { ...frozen[ACTIVITY_KEY]!, ver: 2 } }
-    assert.equal(registry.restoreFloor(legacyCheckpoint), 0, 'old projection checkpoints force full replay')
-    const upgraded = registry.restore(legacyCheckpoint, session.snapshotEvents(), SessionLogOffset(0), session.header, SessionLogOffset(0))
-    assert.deepEqual(upgraded.checkpoint[ACTIVITY_KEY]?.val, frozen[ACTIVITY_KEY]?.val)
-    assert.deepEqual(handle.stateOf(session), frozen[ACTIVITY_KEY]?.val)
+    if (split) {
+      const replay = await fixtureSession(root, session.id, session.snapshotEvents(), session.header)
+      assert.deepEqual(handle.stateOf(replay), handle.stateOf(session))
+    } else {
+      const restored = legacy.restore(checkpoint, [receipt], SessionLogOffset(Number(receipt.seq)), session.header, SessionLogOffset(0))
+      assert.equal((restored.checkpoint[ACTIVITY_KEY]?.val as { recorded: boolean }).recorded, true)
+      const frozen = legacy.checkpoint(session)
+      const legacyCheckpoint = { [ACTIVITY_KEY]: { ...frozen[ACTIVITY_KEY]!, ver: 2 } }
+      assert.equal(legacy.restoreFloor(legacyCheckpoint), 0, 'old projection checkpoints force full replay')
+      const upgraded = legacy.restore(legacyCheckpoint, session.snapshotEvents(), SessionLogOffset(0), session.header, SessionLogOffset(0))
+      assert.deepEqual(upgraded.checkpoint[ACTIVITY_KEY]?.val, frozen[ACTIVITY_KEY]?.val)
+      assert.deepEqual(handle.stateOf(session), frozen[ACTIVITY_KEY]?.val)
+    }
     await handle.dispose()
     assert.equal(registry.stateOf(session, ACTIVITY_KEY), undefined)
     const remount = await registerActivity(registry)

@@ -12,6 +12,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver';
 import type { CacheStats, MemoirEntry, MemoirStore } from './store.js';
 import type { RetrievalDiagnostics, RetrievalEngine } from './retrieval.js';
+import type { ScopeStore } from './scopes.js';
 import type { MemoirSettingsPatch, MemoirSettingsSnapshot } from './settings.js';
 import type { MemoirLanguage } from './languages.js';
 /** Diagnostics payload shape (v0.4 observability, roadmap §4 / §6.3). */
@@ -89,4 +90,4 @@ export declare function readJsonBody(req: IncomingMessage, limit?: number): Prom
  * @param settings - optional persistent live runtime settings.
  * @returns route definitions for ctx.webServer.register.
  */
-export declare function makeRoutes(store: MemoirStore, diagnostics?: DiagnosticsProvider, retrieval?: RetrievalEngine, hotMemory?: HotMemoryProvider, allowedWorkspace?: (path: string) => boolean, touchWorkspace?: (path: string) => void, settings?: MemoirSettingsProvider): WebRoute[];
+export declare function makeRoutes(store: MemoirStore, diagnostics?: DiagnosticsProvider, retrieval?: RetrievalEngine, hotMemory?: HotMemoryProvider, allowedWorkspace?: (path: string) => boolean, touchWorkspace?: (path: string) => void, settings?: MemoirSettingsProvider, scopes?: ScopeStore, sessionMatches?: (id: string, cwd: string) => Promise<boolean>): WebRoute[];

@@ -1,9 +1,10 @@
+import { setupData, fixtureSession, teardownSession, SessionStore } from './session-sdk-helper.ts'
 /** Real npm AgentLoop + ToolRuntime + JSONL storage; no network or user data. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { Session, SessionStore, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { LlmAdapter, LlmRuntime, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
@@ -17,7 +18,7 @@ import { mountAgentLoop, mountAgentRegistry, mountNativeTools } from './agent-sd
 
 type BackendKind = 'none' | 'zstd' | 'sqlite'
 const backendKinds: BackendKind[] = ['none', 'zstd']
-if (process.env.DSH_COMPAT_SWAP === '0.2.3-alpha.3') backendKinds.push('sqlite')
+if (['0.2.3-alpha.3', '0.3.0-rc.1'].includes(process.env.DSH_COMPAT_SWAP ?? '')) backendKinds.push('sqlite')
 async function mountPersistence(ctx: Context, root: string, kind: BackendKind) {
   if (kind !== 'sqlite') return mountJsonlPersistence(ctx, { root, compression: kind })
   const module = await sessionSdk().load('@deepseek-ai/dsh-session-persistence-sqlite')
@@ -30,6 +31,7 @@ for (const compression of backendKinds) for (const outcome of ['record', 'update
     const ws = makeTempWorkspace()
     const ctx = new Context(), coldCtx = new Context()
     try {
+      await setupData(ctx)
       new SessionProjectionRegistry(ctx)
       new SessionStore(ctx)
       await mountAgentRegistry(ctx)
@@ -99,8 +101,14 @@ for (const compression of backendKinds) for (const outcome of ['record', 'update
       try {
         const read = await reader.read()
         assert.deepEqual(read.events, events, 'cold reader accepts the entire history unchanged')
-        const cold = Session.fromRestore(reader.id, read.events, reader.header, reader.inheritedEventCount, read.eventState)
-        assert.equal(activity.stateOf(cold).recorded, false)
+        const replay = new Context()
+        try {
+          await setupData(replay)
+          const projections = new SessionProjectionRegistry(replay)
+          const observer = await registerActivity(projections)
+          const cold = await fixtureSession(replay, reader.id, read.events, reader.header)
+          assert.equal(observer.stateOf(cold).recorded, false)
+        } finally { await replay.fiber.dispose() }
         assert.ok(JSON.stringify(read.events).includes('Original task answer remains readable.'))
       } finally { await reader.close() }
     } finally { await ctx.fiber.dispose(); await coldCtx.fiber.dispose(); ws.cleanup() }
@@ -112,13 +120,12 @@ for (const compression of ['none', 'zstd'] as const) {
     const ws = makeTempWorkspace()
     const ctx = new Context(), coldCtx = new Context()
     try {
+      await setupData(ctx)
       new SessionProjectionRegistry(ctx)
       const sessions = new SessionStore(ctx)
       const root = join(ws.cwd, 'sessions')
       const backend = await mountJsonlPersistence(ctx, { root, compression })
-      const session = sessions.create(SessionId('teardown'), { meta: { cwd: ws.cwd } })
-      const writer = await backend.create(session.header)
-      await writer.flush() // materialize an empty session and acquire its native lease
+      const session = await teardownSession(ctx, sessions, backend, SessionId('teardown'), ws.cwd)
       session.append('user/message', createUserMessage({ source: { kind: 'user' },
         content: [{ type: 'text', text: 'Buffered before teardown' }] }), { surfaceOp: 'append' })
       const events = session.snapshotEvents()

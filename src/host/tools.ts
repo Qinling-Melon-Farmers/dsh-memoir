@@ -26,6 +26,8 @@ import { writeReceiptMeta } from './activity.js'
 
 /** Host-owned projection and live commit hooks; no log scans in tools. */
 export interface MemoryToolHooks {
+  assertAllowed?: (exec: ToolRunContext) => void
+  projectFilter?: () => (path: string) => boolean
   activity(exec: ToolRunContext): MemoirActivity | undefined
   written?(exec: ToolRunContext): void
 }
@@ -288,6 +290,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
       },
     },
     async execute(args, exec) {
+      hooks?.assertAllowed?.(exec)
       exec?.signal?.throwIfAborted()
       const language = currentLanguage()
       const cwd = resolveWorkspace(exec)
@@ -394,6 +397,7 @@ export function memoirUpdateTool(store: MemoirStore, languageSource: MemoirLangu
       render: (_args, value) => text(hostCopy(currentLanguage()).update.rendered + ' [' + value.section + '] (id: ' + value.id + ', status: ' + value.status + ')'),
     },
     async execute(args, exec) {
+      hooks?.assertAllowed?.(exec)
       exec?.signal?.throwIfAborted()
       const language = currentLanguage()
       const copy = hostCopy(language).update
@@ -426,6 +430,7 @@ export function memoirReadTool(
   options?: ReadToolOptionsSource,
   retrieval?: RetrievalEngine,
   languageSource: MemoirLanguageSource = DEFAULT_MEMOIR_LANGUAGE,
+  hooks?: MemoryToolHooks,
 ) {
   const currentLanguage = (): MemoirLanguage => languageFrom(languageSource)
   const currentOptions = (): ReadToolOptions => {
@@ -475,6 +480,7 @@ export function memoirReadTool(
       render: (_args, value) => text(value.text),
     },
     async execute(args, exec) {
+      hooks?.assertAllowed?.(exec)
       const language = currentLanguage()
       const copy = hostCopy(language).read
       const { defaultLimit, maxLimit } = currentOptions()
@@ -529,13 +535,14 @@ export function memoirReadTool(
       }
 
       if (scope === 'global' || scope === 'all') {
+        const allowed = hooks?.projectFilter?.() ?? (() => true)
         const ranked = query !== '' && retrieval !== undefined
           ? retrieval.cachedSearch(query, { section: args.section, limit, detail })
           : []
         if (ranked.length > 0) {
           // v0.4.2: the limit is a true global Top-K — slice first, then
           // group by project for rendering (never per-project × limit).
-          const pending = ranked.filter((result) => !renderedIds.has(result.entry.id))
+          const pending = ranked.filter((result) => allowed(result.projectPath) && !renderedIds.has(result.entry.id))
           const top = pending.slice(0, Math.max(0, limit - totalShown))
           let shown = 0
           let lastPath: string | undefined
@@ -549,7 +556,7 @@ export function memoirReadTool(
           }
           if (pending.length > shown) budget.add(clippedNote(pending.length + totalShown, shown + totalShown, language))
         } else {
-          const projects = store.listProjects().map((project) => ({
+          const projects = store.listProjects().filter(project => allowed(project.path)).map((project) => ({
             project,
             matched: store.entries(project.path).filter((entry) => !renderedIds.has(entry.id) && filterEntry(entry)),
           }))

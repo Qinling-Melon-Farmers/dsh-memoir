@@ -15,6 +15,7 @@ import { MEMOIR_STATUSES, SECTIONS, SECTION_KEYS, projectKey, projectTitle, vali
 import type { CacheStats, EntryPayload, EntryUpdate, MemoirEntry, MemoirStatus, MemoirStore } from './store.js'
 import type { RetrievalDiagnostics, RetrievalEngine } from './retrieval.js'
 import { governedRecord, type RecordResolution } from './governance.js'
+import type { ScopeStore } from './scopes.js'
 import { SettingsConflictError, validateMemoirSettingsPatch } from './settings.js'
 import type { MemoirSettingsPatch, MemoirSettingsSnapshot } from './settings.js'
 import { hostCopy } from './i18n.js'
@@ -166,6 +167,8 @@ export function makeRoutes(
   allowedWorkspace?: (path: string) => boolean,
   touchWorkspace?: (path: string) => void,
   settings?: MemoirSettingsProvider,
+  scopes?: ScopeStore,
+  sessionMatches?: (id: string, cwd: string) => Promise<boolean>,
 ): WebRoute[] {
   const handler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Without a settings provider, retain the route layer's historical
@@ -179,6 +182,33 @@ export function makeRoutes(
     const url = new URL(req.url ?? '/', 'http://x')
     const pathname = url.pathname
     const method = (req.method ?? 'GET').toUpperCase()
+
+    if (pathname === '/api/dsh-memoir/scopes' && scopes) {
+      const cwd = url.searchParams.get('path') ?? ''
+      const id = url.searchParams.get('sessionId') ?? undefined
+      if (!validPath(cwd) || (id !== undefined ? !id || !await sessionMatches?.(id, cwd) : !allowedWorkspace?.(cwd))) {
+        json(res, FAIL({ code: 'forbidden', message: copy.forbiddenPath }), 403)
+        return
+      }
+      try {
+        if (method === 'GET') {
+          json(res, OK(scopes.get(cwd, id)))
+          return
+        }
+        if (method !== 'PUT') { json(res, FAIL(METHOD), 405); return }
+        if (!req.headers['content-type']?.toLowerCase().startsWith('application/json')) {
+          json(res, FAIL(CONTENT_TYPE), 415)
+          return
+        }
+        const revision = req.headers['if-match']
+        if (typeof revision !== 'string') { json(res, FAIL(BAD_REQUEST), 400); return }
+        json(res, OK(scopes.update(cwd, id, await readJsonBody(req), revision)))
+      } catch (error) {
+        const conflict = error instanceof SettingsConflictError
+        json(res, FAIL(conflict ? { code: 'conflict', message: new SettingsConflictError(language).message } : BAD_REQUEST), conflict ? 409 : 400)
+      }
+      return
+    }
 
     // ------------------------------------------------------------ reads
     if (method === 'GET') {
@@ -362,7 +392,7 @@ export function makeRoutes(
     // v0.4.2 workspace authorization: a browser-submitted absolute path is
     // not authorization — writes are limited to the active workspace(s) or
     // projects already in the store.
-    if (allowedWorkspace !== undefined && !allowedWorkspace(path)) {
+    if ((allowedWorkspace !== undefined && !allowedWorkspace(path)) || (scopes && !scopes.projectFilter()(path))) {
       json(res, FAIL({ code: 'forbidden', message: copy.forbiddenPath }), 403)
       return
     }

@@ -98,7 +98,8 @@ function satisfiesRange(range: string, version: string): boolean {
 test('alpha declaration admits the verified release and rejects untested prereleases', () => {
   const range = packageJson.dsh!.engines!.dsh!
   assert.equal(satisfiesRange(range, '0.2.3-alpha.3'), true)
-  for (const version of ['0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.3-rc.1']) {
+  assert.equal(satisfiesRange(range, '0.3.0-rc.1'), true)
+  for (const version of ['0.3.0-alpha.1', '0.3.0-rc.2', '0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.3-rc.1']) {
     assert.equal(satisfiesRange(range, version), false)
   }
 })

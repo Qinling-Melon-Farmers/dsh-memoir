@@ -22,6 +22,6 @@ export async function mountNativeTools(ctx: Context): Promise<void> {
 }
 
 export async function mountAgentLoop(ctx: Context, maxParallelToolCalls?: number): Promise<AgentLoop> {
-  await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls })
+  await ctx.plugin(AgentLoop, { maxParallelToolCalls })
   return ctx.agentLoop
 }

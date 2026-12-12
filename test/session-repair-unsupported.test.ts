@@ -4,8 +4,8 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-test('alpha.3 historical repair fails closed without changing source bytes', {
-  skip: process.env.DSH_COMPAT_SWAP !== '0.2.3-alpha.3',
+test('Unsupported historical repair fails closed without changing source bytes', {
+  skip: !['0.2.3-alpha.3', '0.3.0-rc.1'].includes(process.env.DSH_COMPAT_SWAP ?? ''),
 }, async () => {
   const script = new URL('../scripts/repair-session-receipts.mjs', import.meta.url).href
   const { repairSessionReceipts } = await import(script)

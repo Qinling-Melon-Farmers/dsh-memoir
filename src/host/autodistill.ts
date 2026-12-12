@@ -76,7 +76,8 @@ export function turnActivity(events: readonly TurnEventLike[], turn: number): Tu
 export interface AutoDistillAgentLike {
   id: string
   session: {
-    header: { origin?: string; delegationDepth?: number }
+    id?: string
+    header: { cwd?: string; parentSession?: string; origin?: string; delegationDepth?: number }
     readonly events?: readonly TurnEventLike[]
     snapshotEvents?: () => readonly TurnEventLike[]
   }
@@ -191,12 +192,12 @@ export interface AutoDistillWire {
  * @param options.enabled - live read of the autoDistill switch.
  */
 export function installAutoDistill(wire: AutoDistillWire, options: {
-  enabled: () => boolean
+  enabled: (agent: AutoDistillAgentLike) => boolean
   every?: number
   cooldownMin?: number
   minTools?: number
   /** Optional live policy source used by the Web settings panel. */
-  policy?: () => { every?: number; cooldownMin?: number; minTools?: number }
+  policy?: (agent: AutoDistillAgentLike) => { every?: number; cooldownMin?: number; minTools?: number }
   /** Optional live language source for the follow-up instruction. */
   language?: () => MemoirLanguage
   now?: () => number
@@ -213,7 +214,7 @@ export function installAutoDistill(wire: AutoDistillWire, options: {
     const { agent, turn, signal } = payload
     const now = options.now?.() ?? Date.now()
     const report = (outcome: DistillOutcome, tools = 0) => options.diagnostics?.record(outcome, now, turn, tools, gate.size)
-    if (!options.enabled()) { report('disabled'); return }
+    if (!options.enabled(agent)) { report('disabled'); return }
     if (isSubagentSession(agent)) { report('subagent'); return }
     if (signal.aborted) { report('aborted'); return }
     const activity = options.activity?.(agent)
@@ -223,7 +224,7 @@ export function installAutoDistill(wire: AutoDistillWire, options: {
     const { recorded, toolCalls, reminded } = activity.turn === turn ? activity : { recorded: false, toolCalls: 0, reminded: false }
     if (toolCalls === 0 || recorded) { report(recorded ? 'recorded' : 'idle', toolCalls); return }
     if (reminded) { report('duplicate', toolCalls); return }
-    const live = options.policy?.()
+    const live = options.policy?.(agent)
     const policy: AutoDistillPolicy = {
       every: integerAtLeast(live?.every ?? options.every, 1, 1),
       cooldownMs: numberAtLeast(live?.cooldownMin ?? options.cooldownMin, 0, 0) * 60_000,

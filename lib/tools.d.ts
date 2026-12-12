@@ -18,6 +18,8 @@ import type { MemoirLanguage, MemoirLanguageSource } from './i18n.js';
 import type { MemoirActivity } from './activity.js';
 /** Host-owned projection and live commit hooks; no log scans in tools. */
 export interface MemoryToolHooks {
+    assertAllowed?: (exec: ToolRunContext) => void;
+    projectFilter?: () => (path: string) => boolean;
     activity(exec: ToolRunContext): MemoirActivity | undefined;
     written?(exec: ToolRunContext): void;
 }
@@ -51,4 +53,4 @@ export declare function memoirRecordTool(store: MemoirStore, retrieval: Retrieva
 /** Update one existing entry while preserving its id and creation time. */
 export declare function memoirUpdateTool(store: MemoirStore, languageSource?: MemoirLanguageSource, hooks?: MemoryToolHooks): import("@deepseek-ai/dsh-tools").ToolDefinition;
 /** The read tool: project / global / all memory with optional filters. */
-export declare function memoirReadTool(store: MemoirStore, options?: ReadToolOptionsSource, retrieval?: RetrievalEngine, languageSource?: MemoirLanguageSource): import("@deepseek-ai/dsh-tools").ToolDefinition;
+export declare function memoirReadTool(store: MemoirStore, options?: ReadToolOptionsSource, retrieval?: RetrievalEngine, languageSource?: MemoirLanguageSource, hooks?: MemoryToolHooks): import("@deepseek-ai/dsh-tools").ToolDefinition;

@@ -30,6 +30,7 @@ import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { ScopeStore } from './scopes.js'
 import type { MemoryToolHooks } from './tools.js'
 import { resolveMemorySource } from './tools.js'
 import { registerActivity } from './activity.js'
@@ -229,7 +230,16 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
     const state = activity.stateOf(session)
     return state !== undefined && committedTurns.get(session) === state.turn ? { ...state, recorded: true } : state
   }
+  const scopes = new ScopeStore(config?.settingsPath ?? defaultSettingsPath())
   const memoryHooks: MemoryToolHooks = {
+    projectFilter: () => scopes.projectFilter(),
+    assertAllowed: exec => {
+      if (!scopes.policy(exec?.agent).enabled) throw new Error({
+        zh: '当前项目或会话已停用记忆。', en: 'Memory is disabled for this project or session.',
+        de: 'Der Speicher ist für dieses Projekt oder diese Sitzung deaktiviert.',
+        ru: 'Память отключена для этого проекта или сеанса.',
+      }[liveSettings.get().settings.language])
+    },
     activity: (exec) => exec.agent === undefined ? undefined : activityOf(exec.agent.session),
     written: (exec) => {
       distillDiagnostics.write('persisted')
@@ -293,6 +303,20 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
   // Workspaces seen through system-prompt assemblies / panel requests: the
   // write-authorization guard allows only these (plus existing store
   // projects) — a browser-supplied absolute path is not authorization.
+  const seenSessions = new Map<string, string>()
+  const sessionMatches = async (id: string, cwd: string) => {
+    const sessions = ctx.get?.('sessions') as { get?(id: string): Session | undefined } | undefined
+    const active = sessions?.get?.(id)?.header.cwd
+    if (active) return projectKey(active) === projectKey(cwd)
+    if (seenSessions.has(id)) return seenSessions.get(id) === projectKey(cwd)
+    // A cold conversation may be opened in Settings before its first prompt.
+    // stat reads only trusted host metadata without acquiring a write lease.
+    try {
+      const persistence = ctx.get?.('sessionPersistence') as { stat?(id: string): Promise<{ header: { cwd?: string } } | undefined> } | undefined
+      const stored = (await persistence?.stat?.(id))?.header.cwd
+      return !!stored && projectKey(stored) === projectKey(cwd)
+    } catch { return false }
+  }
   const recentWorkspaces = new Set<string>()
   const touchWorkspace = (path: string): void => {
     if (typeof path === 'string' && path !== '') recentWorkspaces.add(projectKey(path))
@@ -310,7 +334,7 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
         memoirReadTool(store, () => {
         const current = liveSettings.get().settings
         return { defaultLimit: current.readDefaultLimit, maxLimit: current.readMaxLimit }
-        }, retrieval, languageSource),
+        }, retrieval, languageSource, memoryHooks),
       ]
       disposers = tools.map((tool) => ctx.tools.register(tool))
     }
@@ -387,7 +411,7 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
     }
     const allowedWorkspace = (path: string): boolean =>
       recentWorkspaces.has(projectKey(path)) || store.project(path) !== undefined
-    const disposers = makeRoutes(store, diagnostics, retrieval, hotMemoryPreview, allowedWorkspace, undefined, liveSettings).map((route) => ctx.webServer.register(route))
+    const disposers = makeRoutes(store, diagnostics, retrieval, hotMemoryPreview, allowedWorkspace, undefined, liveSettings, scopes, sessionMatches).map((route) => ctx.webServer.register(route))
     return () => {
       for (const dispose of disposers) dispose()
     }
@@ -398,9 +422,12 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
       diagnostics: distillDiagnostics,
       // The Cordis event contract supplies a real Session, not a history array.
       activity: (agent) => activityOf(agent.session as Session),
-      enabled: () => liveSettings.get().settings.autoDistill,
-      policy: () => {
-        const current = liveSettings.get().settings
+      enabled: agent => {
+        const policy = scopes.policy(agent)
+        return policy.enabled && (policy.overrides.autoDistill ?? liveSettings.get().settings.autoDistill)
+      },
+      policy: agent => {
+        const current = { ...liveSettings.get().settings, ...scopes.policy(agent).overrides }
         return {
           every: current.autoDistillEvery,
           cooldownMin: current.autoDistillCooldownMin,
@@ -418,7 +445,7 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
       if (settings.language !== language) {
         language = settings.language
         snapshotManager.clear()
-        store.refreshProjectFiles()
+        store.refreshProjectFiles(scopes.projectFilter())
       }
     snapshotManager.resize(settings.sessionSnapshotMax)
     retrieval.resizeCache(settings.queryCacheSize)
@@ -436,7 +463,15 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
     // Hot-memory budgets are read live for each new session snapshot.
     text: (context) => {
       const cwd = context?.agent?.session?.header?.cwd
-      if (typeof cwd === 'string' && cwd !== '') touchWorkspace(cwd)
+      if (typeof cwd === 'string' && cwd !== '') {
+        touchWorkspace(cwd)
+        const id = context.agent?.session?.id ?? context.agent?.id
+        if (id) {
+          seenSessions.set(id, projectKey(cwd))
+          if (seenSessions.size > 2048) seenSessions.delete(seenSessions.keys().next().value!)
+        }
+      }
+      if (!scopes.policy(context.agent).enabled) return ''
       const current = liveSettings.get().settings
       if (!current.announceToAgent) return ''
       return memoirSectionText(store, context, snapshotManager, {

@@ -300,7 +300,7 @@ export declare class MemoirStore {
     /** Regenerate and write the project memory file; returns its path. */
     writeProjectFile(cwd: string): string;
     /** Re-render all known project projections after a language change. */
-    refreshProjectFiles(): void;
+    refreshProjectFiles(allowed?: (path: string) => boolean): void;
 }
 /** SHA-256 hex digest of a string, truncated for prompt-stability hashing. */
 export declare function sha256(text: string, length?: number): string;

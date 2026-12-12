@@ -1,8 +1,10 @@
+import { setupData, fixtureSession, SessionStore } from './session-sdk-helper.ts'
+import type { Session } from '@deepseek-ai/dsh-session'
 /** Real npm AgentLoop, deterministic adapter, no network or user data. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
-import { SessionStore, SessionId, Session } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { LlmAdapter, LlmRuntime, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, StreamChunk, GenerateOptions } from '@deepseek-ai/dsh-llm'
@@ -33,6 +35,7 @@ for (const ending of ['receipt', 'empty', 'failed-tool', 'canceled'] as const) {
         yield { type: 'finish', reason: { kind: blocks.some(block => block.type === 'tool-call') ? 'tool-calls' : 'stop' } }
       }
     }
+    await setupData(ctx)
     new SessionProjectionRegistry(ctx)
     new SessionStore(ctx)
     await mountAgentRegistry(ctx)
@@ -79,7 +82,7 @@ for (const ending of ['receipt', 'empty', 'failed-tool', 'canceled'] as const) {
         assert.equal(diagnostics.snapshot().counts.distillation, 1)
         assert.equal(activity.stateOf(agent.session).distilling, true)
         // Cold restore/remount uses durable source identity, not in-memory gates.
-        const cold = Session.create(agent.session.id, events, agent.session.header)
+        const cold = await fixtureSession(ctx, agent.session.id, events, agent.session.header)
         assert.equal(activity.stateOf(cold).distilling, true)
       }
       assert.equal(calls, ending === 'canceled' ? 2 : replies.length)

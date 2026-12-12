@@ -1,3 +1,4 @@
+import { ScopeSettings } from './scope-settings.js'
 /**
  * The memoir panel: project / global memory tabs, client-side search,
  * manual record form, per-entry delete. Shared by native Conversation,
@@ -24,6 +25,7 @@ import {
 } from './view-model.js'
 
 interface PanelProps {
+  sessionId?: string | undefined
   controller?: PanelController
   api: MemoirApi
   cwdTracker?: CwdTracker
@@ -676,7 +678,7 @@ const PANEL_SURFACES: Array<{ id: PanelSurface; label: string }> = [
   { id: 'diagnostics', label: 'surface.diagnostics' },
 ]
 
-export function MemoirPanel({ controller, api, cwdTracker = EMPTY_CWD_TRACKER, cwd: fixedCwd, t, openSource, onClose, announceOnOpen = false }: PanelProps) {
+export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD_TRACKER, cwd: fixedCwd, t, openSource, onClose, announceOnOpen = false }: PanelProps) {
   const [, setLanguage] = useState(document.documentElement.lang)
   useEffect(() => {
     const observer = new MutationObserver(() => setLanguage(document.documentElement.lang))
@@ -1012,6 +1014,8 @@ export function MemoirPanel({ controller, api, cwdTracker = EMPTY_CWD_TRACKER, c
 
         <section id={`${panelId}-settings-panel`} className="memoir-surface" role="tabpanel" aria-labelledby={`${panelId}-settings-tab`} hidden={surface !== 'settings'}>
           <div className="memoir-surface-scroll" data-dsh-part="settings-scroll" tabIndex={0} aria-label={t('surface.settings')}>
+            {surface === 'settings' && <ScopeSettings key={JSON.stringify([cwd, sessionId, refreshKey])} api={api} cwd={cwd} sessionId={sessionId} t={t} />}
+            <h3>{t('scope.global')}</h3>
             <MemoirSettingsPanel api={api} t={t} refreshKey={refreshKey} onChanged={reload} alwaysOpen />
           </div>
         </section>

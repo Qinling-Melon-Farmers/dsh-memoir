@@ -2,6 +2,54 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.10.0] - 2026-12-12
+
+### 中文
+
+**按项目安排记忆，也能单独暂停一次对话。** 本版解决 [#19](https://github.com/Qinling-Melon-Farmers/dsh-memoir/issues/19)，并适配 DSH `0.3.0-rc.1`。升级后沿用现有设置，原有记忆和快照无需迁移。
+
+#### 从哪里开始
+
+在目标会话中打开 **记忆 → 记忆设置**，核对项目路径和会话标识。修改后点击 **保存项目与会话设置**。全局默认值仍在下方单独保存。
+
+- **长期编码项目**可以将自动蒸馏设为每 3 个有效工作回合、至少 2 次工具调用、冷却 10 分钟。三项同时满足才会提醒。只覆盖需要调整的字段，取消「项目自定义」并保存即可恢复继承。
+- **文书工作**可以只关闭项目的自动蒸馏，继续使用已有记忆、按需检索和主动记录。
+- **临时会话**可以单独停用记忆，不影响同一项目的其他对话。若停用整个项目，所有会话都受限，重新启用项目时仍保留单独停用的会话。
+
+#### 停用与数据边界
+
+停用后，Memoir 停止注入记忆和追加蒸馏提醒，并阻止 Agent 通过记忆工具读写。项目停用还会禁止面板写入和自动刷新项目 Markdown，并从其他项目的 Agent 全局检索结果中排除。管理面板仍可查看已有记录。已发送的上下文、排队中的消息和已完成的写入无法撤回。
+
+项目和会话设置保存在独立文件，使用跨进程锁和版本检查。遇到多窗口编辑冲突时，请重新加载后再修改。
+
+#### 升级前请确认
+
+- 保留已支持的 0.2 版本。新增的 0.3 支持限于 `0.3.0-rc.1`，需 Node.js `^24.22.3 || >=26.13.1`。Web 和桌面端分别管理插件，请核对各自宿主版本。
+- 升级前备份 DSH_HOME。新会话继续使用官方工具结果元数据，覆盖 JSONL、压缩 JSONL 和 SQLite 的冷重开回归。历史日志修复工具暂不支持此 RC，升级不会自动改写旧日志。
+
+### English
+
+**Choose how each project uses memory, or pause one conversation.** This release addresses [#19](https://github.com/Qinling-Melon-Farmers/dsh-memoir/issues/19) and adds DSH `0.3.0-rc.1`. Existing settings still apply. Records and snapshots need no migration.
+
+#### Getting started
+
+Open **Memory → Memory settings** in the target conversation. Check the path and session ID, then **Save project and session settings**. Global defaults are saved separately below.
+
+- **Coding projects** can require 3 worked turns, at least 2 tool calls and a 10-minute cooldown. All three conditions must hold. Override only the fields you need. Clear an override and save to resume inheritance.
+- **Writing projects** can turn off automatic distillation alone while retaining injection, recall and explicit saves.
+- **Temporary conversations** can opt out independently. Disabling a project takes precedence over all its sessions. Re-enabling it preserves individual opt-outs.
+
+#### What disabling does
+
+Disabling stops future memory injection, agent tool reads and writes, and new reminders. Project opt-out also blocks panel writes and automatic Markdown refresh, and excludes the project from other agents’ global searches. Users can still inspect existing records. Already sent context, queued messages and completed writes cannot be recalled.
+
+A separate settings file uses a cross-process lock and revision checks. Reload after a conflicting save before editing again.
+
+#### Before upgrading
+
+- Previously supported 0.2 hosts remain supported. The new 0.3 target is specifically `0.3.0-rc.1`, requiring Node.js `^24.22.3 || >=26.13.1`. Check Web and Desktop hosts separately.
+- Back up DSH_HOME first. Tool results continue to use official metadata, with cold-reopen coverage for JSONL, compressed JSONL and SQLite. Historical repair does not support this RC. Upgrading does not rewrite old logs.
+
 ## [0.9.7] - 2026-12-05
 
 ### 中文

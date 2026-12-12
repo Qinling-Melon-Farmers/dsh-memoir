@@ -53,8 +53,16 @@ export function MemoirAbout({ t, onSettings, settingsTarget, announceOnOpen = fa
         <strong>{t('notice.title')} · {ANNOUNCEMENT_VERSION}</strong>
         <button type="button" className="memoir-guide-settings" onClick={() => { acknowledgeAnnouncement(window); setManualNotice(false) }}>{t('notice.dismiss')}</button>
       </div>
-      <p>{t('notice.compat')}</p>
       <p>{t('notice.features')}</p>
+      <details className="memoir-release-details">
+        <summary>{t('notice.details')}</summary>
+        <ol>
+          <li>{t('notice.configure')}</li>
+          <li>{t('notice.example')}</li>
+          <li>{t('notice.stop')}</li>
+        </ol>
+        <p>{t('notice.compat')}</p>
+      </details>
       <small>{t('notice.privacy')}</small>
     </section> : null}
   </aside>

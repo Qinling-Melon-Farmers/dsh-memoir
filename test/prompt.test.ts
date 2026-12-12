@@ -1,3 +1,4 @@
+import { setupData, SessionStore } from './session-sdk-helper.ts'
 /** Real host registration and SDK rendering regressions for Hot Memory (#17). */
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
@@ -8,7 +9,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
 import { LlmRuntime } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { SystemPrompt, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
@@ -50,6 +51,7 @@ function fixture(t: TestContext) {
 async function hostFixture(t: TestContext, f: ReturnType<typeof fixture>) {
   const root = new Context()
   t.after(() => root.fiber.dispose())
+  await setupData(root)
   new SessionProjectionRegistry(root)
   new SessionStore(root)
   await mountAgentRegistry(root)
@@ -101,6 +103,7 @@ function snapshotRecord(f: ReturnType<typeof fixture>, key: string) {
 test('SDK without the literal flag rejects memory templates after assembly; registered variables expand', async (t) => {
   const root = new Context()
   t.after(() => root.fiber.dispose())
+  await setupData(root)
   new SessionProjectionRegistry(root)
   await root.plugin(SystemPrompt, { includeHarnessIdentity: false })
   root.systemPrompt.variable('cwd', () => ENV_CWD)

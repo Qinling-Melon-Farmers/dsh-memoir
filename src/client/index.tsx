@@ -26,7 +26,7 @@ import { MemoirApi } from './api.js'
 import { makeT } from './i18n.js'
 import { MemoirPanel } from './panel.jsx'
 import { mountPanelStyles } from './styles.js'
-import { mainWorkspaceCwd } from './native-navigation.js'
+import { mainWorkspaceCwd, mainSessionId } from './native-navigation.js'
 import { watchSidebar } from './sidebar.js'
 import { watchPluginSettings } from './plugin-settings.js'
 import { createPluginUpdates, UpdateContext } from './updates.js'
@@ -39,8 +39,9 @@ export const inject = ['uiWorkspace', 'slots']
 
 function MemoirMainView({ useSessions, api, ctx, t }: NativeGlobalProps & { api: MemoirApi; ctx: Context; t: (key: string) => string }) {
   const cwd = useSessions(mainWorkspaceCwd)
+  const sessionId = useSessions(mainSessionId)
   return <div className="memoir-native-view" data-dsh-plugin="memoir" data-dsh-part="main-view">
-    <MemoirPanel key={cwd} api={api} cwd={cwd} t={t} announceOnOpen openSource={id => ctx.uiWorkspace.openSession(id as SessionId)} />
+    <MemoirPanel sessionId={sessionId} key={cwd} api={api} cwd={cwd} t={t} announceOnOpen openSource={id => ctx.uiWorkspace.openSession(id as SessionId)} />
   </div>
 }
 
@@ -81,6 +82,7 @@ function ConversationMemoirView({
       <MemoirPanel
         api={api}
         cwd={cwd}
+        sessionId={sessionId}
         t={t}
         announceOnOpen
         openSource={(sourceSessionId) => {
@@ -107,11 +109,13 @@ function SettingsMemoirSection({
   t: (key: string) => string
 }) {
   const cwd = useSessions(mainWorkspaceCwd)
+  const sessionId = useSessions(mainSessionId)
   return (
     <div className="memoir-settings-section" data-dsh-plugin="memoir" data-dsh-part="settings-section">
       <MemoirPanel
         api={api}
         cwd={cwd}
+        sessionId={sessionId}
         t={t}
         onClose={close}
         openSource={(sourceSessionId) => {

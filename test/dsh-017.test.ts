@@ -1,6 +1,7 @@
+import { setupData, fixtureSession } from './session-sdk-helper.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session, SessionId, SESSION_FORMAT_VERSION, KNOWN_SESSION_EVENT_TYPES } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION, KNOWN_SESSION_EVENT_TYPES } from '@deepseek-ai/dsh-session'
 import { ToolCallId, createToolResultMessage } from '@deepseek-ai/dsh-llm'
 import { installAutoDistill } from '../lib/autodistill.js'
 import { Context } from '@deepseek-ai/cordis'
@@ -19,10 +20,13 @@ test('alpha.2 directory changes keep project memory and frozen injection anchore
     t.skip('requires the official alpha.2 working-directory event contract')
     return
   }
+  const root = new Context()
+  t.after(() => root.fiber.dispose())
+  await setupData(root)
   const original = makeTempWorkspace()
   const other = makeTempWorkspace()
   try {
-    const session = Session.create(SessionId('memoir-alpha2-project'), [], {
+    const session = await fixtureSession(root, SessionId('memoir-alpha2-project'), [], {
       id: SessionId('memoir-alpha2-project'), version: SESSION_FORMAT_VERSION,
       createdAt: 1, isSeeded: false, cwd: original.cwd,
     })
@@ -46,10 +50,11 @@ test('alpha.2 directory changes keep project memory and frozen injection anchore
 test('DSH 0.1.7 Session V4 retains tool provenance, distillation and frozen memory injection', async () => {
   const ws = makeTempWorkspace()
   const root = new Context()
+  await setupData(root)
   const registry = new SessionProjectionRegistry(root)
   const handle = await registerActivity(registry)
   try {
-    const session = Session.create(SessionId('memoir-017'), [], {
+    const session = await fixtureSession(root, SessionId('memoir-017'), [], {
       id: SessionId('memoir-017'), version: SESSION_FORMAT_VERSION,
       createdAt: 1, isSeeded: false, cwd: ws.cwd,
     })

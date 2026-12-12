@@ -78,6 +78,9 @@ export const PANEL_CSS = `
 .memoir-plugin-identity span { font-weight: 400; color: var(--dsw-alias-label-secondary, var(--text-secondary, #8a8f9c)); }
 .memoir-about { margin-top: 4px; }
 .memoir-announcement { margin-top: 6px; padding: 10px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.22)); max-height: min(180px, 24dvh); overflow-y: auto; overscroll-behavior: contain; line-height: 1.5; }
+.memoir-release-details summary { cursor: pointer; font-weight: 600; }
+.memoir-release-details ol { padding-inline-start: 1.4em; margin-block: 6px; list-style: decimal; }
+.memoir-release-details li { margin-block: 6px; }
 .memoir-announcement p { margin: 6px 0; }
 .memoir-announcement small { color: var(--dsw-alias-label-secondary, var(--text-secondary, #666)); }
 .memoir-about summary { cursor: pointer; font-weight: 600; padding: 4px; }

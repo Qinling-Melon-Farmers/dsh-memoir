@@ -949,8 +949,9 @@ export class MemoirStore {
   }
 
   /** Re-render all known project projections after a language change. */
-  refreshProjectFiles(): void {
+  refreshProjectFiles(allowed: (path: string) => boolean = () => true): void {
     for (const project of this.listProjects()) {
+      if (!allowed(project.path)) continue
       try {
         this.writeProjectFile(project.path)
       } catch {

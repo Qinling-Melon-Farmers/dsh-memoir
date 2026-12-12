@@ -43,7 +43,10 @@ export declare function turnActivity(events: readonly TurnEventLike[], turn: num
 export interface AutoDistillAgentLike {
     id: string;
     session: {
+        id?: string;
         header: {
+            cwd?: string;
+            parentSession?: string;
             origin?: string;
             delegationDepth?: number;
         };
@@ -137,12 +140,12 @@ export interface AutoDistillWire {
  * @param options.enabled - live read of the autoDistill switch.
  */
 export declare function installAutoDistill(wire: AutoDistillWire, options: {
-    enabled: () => boolean;
+    enabled: (agent: AutoDistillAgentLike) => boolean;
     every?: number;
     cooldownMin?: number;
     minTools?: number;
     /** Optional live policy source used by the Web settings panel. */
-    policy?: () => {
+    policy?: (agent: AutoDistillAgentLike) => {
         every?: number;
         cooldownMin?: number;
         minTools?: number;

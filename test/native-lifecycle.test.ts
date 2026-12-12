@@ -1,10 +1,11 @@
+import { setupData, fixtureSession, split } from './session-sdk-helper.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { Context } from '@deepseek-ai/cordis'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
-import { Session, SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import { apply } from '../lib/index.js'
 import { emptyActivity, registerActivity } from '../lib/activity.js'
 import type { ActivityHandle, activityProjection } from '../lib/activity.js'
@@ -14,7 +15,10 @@ import { join } from 'node:path'
 test('real Cordis lifecycle releases host registrations across three remounts', async () => {
   const ws = makeTempWorkspace()
   const root = new Context()
+  await setupData(root)
   new SessionProjectionRegistry(root)
+  const probe = await fixtureSession(root, SessionId('probe'), [], { id: SessionId('probe'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
+  const mounted = () => split ? !!(root.sessionProjections as any).getProjections(probe).meta['dsh-memoir/activity'] : (root.sessionProjections as any).restoreFloor({}) === 0
   const tools = new Set(), routes = new Set(), sections = new Set()
   const register = (set: Set<unknown>) => (value: unknown) => {
     set.add(value)
@@ -34,18 +38,21 @@ test('real Cordis lifecycle releases host registrations across three remounts', 
       assert.equal(tools.size, 3)
       assert.equal(routes.size, 1)
       assert.equal(sections.size, 1)
-      assert.equal(root.sessionProjections.restoreFloor({}), 0, 'the plugin owns a live projection')
+      assert.equal(mounted(), true, 'the plugin owns a live projection')
       await fork.dispose()
       assert.equal(tools.size + routes.size + sections.size, 0)
-      assert.equal(root.sessionProjections.restoreFloor({}), undefined, 'unloading releases the projection too')
+      assert.equal(mounted(), false, 'unloading releases the projection too')
     }
   } finally { await root.fiber.dispose(); ws.cleanup() }
 })
 
 test('activity registration belongs to each calling fiber and releases one reference exactly once', async () => {
   const root = new Context()
+  await setupData(root)
   new SessionProjectionRegistry(root)
-  const session = Session.create(SessionId('activity-owners'), [], {
+  const probe = await fixtureSession(root, SessionId('probe'), [], { id: SessionId('probe'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
+  const mounted = () => split ? !!(root.sessionProjections as any).getProjections(probe).meta['dsh-memoir/activity'] : (root.sessionProjections as any).restoreFloor({}) === 0
+  const session = await fixtureSession(root, SessionId('activity-owners'), [], {
     id: SessionId('activity-owners'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false,
   })
   let first!: ActivityHandle, second!: ActivityHandle
@@ -57,19 +64,22 @@ test('activity registration belongs to each calling fiber and releases one refer
     assert.deepEqual(second.stateOf(session), emptyActivity())
     await firstOwner.dispose()
     await first.dispose() // an already-released owner must not release its sibling
-    assert.equal(root.sessionProjections.restoreFloor({}), 0)
+    assert.equal(mounted(), true)
     assert.deepEqual(second.stateOf(session), emptyActivity())
     await secondOwner.dispose()
-    assert.equal(root.sessionProjections.restoreFloor({}), undefined)
+    assert.equal(mounted(), false)
     await second.dispose()
-    assert.equal(root.sessionProjections.restoreFloor({}), undefined)
+    assert.equal(mounted(), false)
   } finally { await root.fiber.dispose() }
 })
 
 test('unloading async apply during registration readiness leaves no projection or host surfaces', { timeout: 5_000 }, async () => {
   const ws = makeTempWorkspace()
   const root = new Context()
+  await setupData(root)
   const registry = new SessionProjectionRegistry(root)
+  const probe = await fixtureSession(root, SessionId('probe'), [], { id: SessionId('probe'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false })
+  const mounted = () => split ? !!(root.sessionProjections as any).getProjections(probe).meta['dsh-memoir/activity'] : (root.sessionProjections as any).restoreFloor({}) === 0
   let entered!: () => void, release!: () => void
   const registered = new Promise<void>(resolve => { entered = resolve })
   const ready = new Promise<void>(resolve => { release = resolve })
@@ -98,7 +108,7 @@ test('unloading async apply during registration readiness leaves no projection o
     // Attach a rejection observer before starting the cancellation race.
     const settledStartup = Promise.allSettled([startup])
     await registered
-    assert.equal(root.sessionProjections.restoreFloor({}), 0)
+    assert.equal(mounted(), true)
     assert.equal(published, 0, 'consumers must wait for the ready activity handle')
     const disposal = fork.dispose()
     release()
@@ -106,12 +116,12 @@ test('unloading async apply during registration readiness leaves no projection o
     await settledStartup
     assert.equal(active, 0)
     assert.equal(published, 0, 'an unloaded activation must not publish consumers')
-    assert.equal(root.sessionProjections.restoreFloor({}), undefined, 'no acquisition survives cancellation')
+    assert.equal(mounted(), false, 'no acquisition survives cancellation')
     // The registry remains usable after the canceled owner has drained.
     const handle = await registerActivity(root.sessionProjections)
-    assert.equal(root.sessionProjections.restoreFloor({}), 0)
+    assert.equal(mounted(), true)
     await handle.dispose()
-    assert.equal(root.sessionProjections.restoreFloor({}), undefined)
+    assert.equal(mounted(), false)
   } finally { release(); await root.fiber.dispose(); ws.cleanup() }
 })
 

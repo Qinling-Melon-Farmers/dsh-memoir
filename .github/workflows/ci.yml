@@ -124,6 +124,8 @@ jobs:
             advisory: false
           - sdk: 0.2.2-rc.5
             advisory: false
+          - sdk: 0.3.0-rc.1
+            advisory: false
           - sdk: 0.2.3-alpha.3
             advisory: false
     continue-on-error: ${{ matrix.advisory }}

@@ -12,21 +12,21 @@ No embeddings, vector database or cloud memory service. The npm package bundles 
 
 ## Quick installation
 
-**0.9.7** adds DSH `0.2.3-alpha.3` support and protection against stale settings saves. Alpha.3 requires Node `^24.22.3 || >=26.13.1`; historical log repair does not support that alpha backend.
+**0.10.0 (2026-12-12)** supports DSH `0.3.0-rc.1` and retains the previous 0.2 range. Customize distillation per project or pause memory for a project or individual session.
 
-Current release: **0.9.7 (2026-12-05)**, supporting **DSH `0.2.2-rc.3` / Node.js `>=24.9.0`**. This release does not migrate memory, settings or snapshots. Back up DSH_HOME before upgrading; affected historical logs require separate recovery below.
+RC.1 requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before upgrading. Historical log repair is unavailable on this RC.
 
 **Web:** install or update the CLI, then add the plugin to the `web` profile:
 
 ```sh
-npm install --global @deepseek-ai/dsh@0.2.2-rc.3
-dsh plugin --profile web add dsh-memoir@0.9.7
+npm install --global @deepseek-ai/dsh@0.3.0-rc.1
+dsh plugin --profile web add dsh-memoir@0.10.0
 ```
 
-**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.9.7` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
+**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.10.0` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
 
 ```sh
-dsh plugin --profile desktop add dsh-memoir@0.9.7
+dsh plugin --profile desktop add dsh-memoir@0.10.0
 ```
 
 Web and Desktop manage plugin installation and activation separately. They share memory and settings files when using the same DSH_HOME and data paths; different homes or machines do not sync automatically. Reload the plugin after installation or upgrade, restarting the relevant `dsh web` or desktop application if needed. Refreshing a page alone does not reload host plugins. If the UI is missing, check the profile and host version first.
@@ -146,6 +146,22 @@ Cache statistics use actual counters: two requests for each of 20 distinct queri
 
 ## Configuration
 
+### Project and session controls
+
+Open **Memory → Memory settings** in a conversation. Check the project path and session ID first. Existing projects keep their previous settings. If the host cannot confirm the workspace or session, send a message in the intended project and reload the settings.
+
+| Scenario | Suggested setting | Result |
+| --- | --- | --- |
+| Coding | Select Project override for an interval of 3 worked turns, a 10-minute cooldown and at least 2 tool calls | All three conditions must hold in this project |
+| Writing | Override only automatic distillation and switch it off | Keep injection, recall and explicit saves without reminders |
+| Temporary conversation | Disable memory for this session only | Other sessions in the project continue as usual |
+| Excluded project | Disable project memory | Applies to all its sessions and filters the project from other agents’ global recall |
+
+Select **Save project and session settings**. Fields without overrides follow global defaults. Clear an override and save to restore inheritance. Re-enabling a project preserves individual session opt-outs. Save global defaults separately below. Reload after an edit conflict before trying again.
+
+Disabling preserves records and frozen snapshots. It stops future prompt injection, agent tool reads and writes, and new distillation reminders. Project opt-out also blocks panel writes and automatic Markdown refresh. History remains visible to the user in the management panel. Already sent context, queued messages and completed writes cannot be recalled. Projects use their original working directory, so review settings after moving a project. Include `dsh-memoir.settings.json.scopes.json` in backups.
+
+
 Set these parameters in the memoir `config` row of your profile composition; see [cordis.patch.yml](./cordis.patch.yml) for the mounting example. All except `enabled` are also live-editable from the memory panel, Settings or native plugin details, and persist in DSH_HOME.
 
 | Parameter | Default | Purpose |
@@ -207,12 +223,13 @@ Apply holds the official session lease with hosts stopped throughout: a same-log
 <details>
 <summary>Expand host ranges, older plugin lines and upgrade limits</summary>
 
-0.9.7's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
+0.10.0's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || 0.3.0-rc.1`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
 
 | Pinned Memoir | DSH range | Notes |
 | --- | --- | --- |
-| `0.9.7` | Range above; development baseline `0.2.2-rc.3` | Current release; memory/settings/snapshot formats unchanged |
-| `0.9.5` | Range above excluding `0.2.3-alpha.3`; development baseline `0.2.2-rc.1` | Older release; recovery CLI does not support rc.2 / rc.3 |
+| `0.10.0` | Range above | Project and session controls, existing data retained |
+| `0.9.7` | Range above without 0.3 RC.1; development baseline `0.2.2-rc.3` | Earlier release; memory/settings/snapshot formats unchanged |
+| `0.9.5` | 0.9.7 range excluding `0.2.3-alpha.3`; development baseline `0.2.2-rc.1` | Older release; recovery CLI does not support rc.2 / rc.3 |
 | `0.9.4` | `>=0.2.0-rc.1 <0.3.0-0 \|\| >=0.2.1-alpha.1 <0.2.1` | Historical SDK baseline `0.2.1-rc.5`; no 0.2.2-rc.1 adaptation |
 | `0.8.2` | `>=0.1.7-rc.1 <0.1.8-0` | Older 0.1.7 line, still affected by #14 |
 | `0.7.1` | `>=0.1.5-rc.1 <0.1.6-0` | Older 0.1.5 line; fixes snapshots after restart/RAM eviction |

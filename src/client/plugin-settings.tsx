@@ -18,6 +18,8 @@ function PluginSettings({ api, t }: { api: MemoirApi; t: (key: string) => string
   }, [])
   return <div className="memoir-plugin-settings" data-dsh-plugin="memoir" data-dsh-part="plugin-settings">
     <MemoirAbout t={t} />
+    <h3>{t('scope.global')}</h3>
+    <p>{t('scope.hint')}</p>
     <MemoirSettingsPanel api={api} t={t} refreshKey={revision} onChanged={() => refresh(value => value + 1)} alwaysOpen />
   </div>
 }

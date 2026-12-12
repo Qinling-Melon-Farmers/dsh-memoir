@@ -57,13 +57,20 @@ if (target === 'restore') {
   else delete manifest.devDependencies['@deepseek-ai/dsh-tool-executor-native']
   delete manifest.devDependencies['@deepseek-ai/dsh-tool-registry-native']
   delete manifest.devDependencies['@deepseek-ai/dsh-session-persistence-sqlite']
-  if (target === '0.2.3-alpha.3') {
+  if (target === '0.2.3-alpha.3' || target === '0.3.0-rc.1') {
     manifest.devDependencies['@deepseek-ai/cordis'] = '~4.2.0-alpha.2'
     for (const name of ['include', 'loader', 'group']) manifest.devDependencies[`@deepseek-ai/cordis-plugin-${name}`] = '~1.2.0-alpha.2'
     manifest.devDependencies['@deepseek-ai/schemastery'] = '~3.20.0-alpha.2'
     delete manifest.devDependencies['@deepseek-ai/dsh-tool-executor-native']
     manifest.devDependencies['@deepseek-ai/dsh-tool-registry-native'] = target
     manifest.devDependencies['@deepseek-ai/dsh-session-persistence-sqlite'] = target
+    if (target === '0.3.0-rc.1') {
+      for (const name of ['session-store', 'session-data', 'session-data-persisted']) manifest.devDependencies['@deepseek-ai/dsh-' + name] = target
+      manifest.devDependencies.zod = '4.6.6'
+      for (const [name, range] of Object.entries(manifest.devDependencies)) {
+        if (name.startsWith('@deepseek-ai/')) manifest.devDependencies[name] = range.replace('-alpha.2', '')
+      }
+    }
   }
 }
 
