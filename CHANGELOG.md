@@ -2,6 +2,20 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.10.1] - 2026-12-14
+
+### 中文
+
+- 修正 DSH 兼容性声明。已验证 `0.3.0-rc.1` 和 `0.3.0-rc.2`，同一发行线的后续 RC 及 `0.3.0` 正式版可通过版本检查。保留此前支持的宿主版本。
+- 从 0.10.0 升级即可解除 RC.2 的版本拦截，项目和会话开关、记忆与快照保持不变。旧日志修复工具仍不支持 0.3.0 系列。
+- 官方安装器读取顶层 `engines.dsh`。新增版本边界回归测试，避免因逐个枚举 RC 而拒绝升级。范围止于 `0.3.1-0` 之前，未来版本仍需实际验证。
+
+### English
+
+- Corrects the DSH compatibility declaration. Tested on `0.3.0-rc.1` and `0.3.0-rc.2`. Later RCs in this line and the final `0.3.0` release pass the version check. Previously supported hosts remain supported.
+- Upgrade from 0.10.0 to clear the RC.2 version block. Project and session settings, memories and snapshots are unchanged. Legacy log repair remains unavailable on 0.3.0 hosts.
+- The official installer reads top-level `engines.dsh`. Regression tests cover the range boundaries so a new RC number alone no longer blocks upgrades. The range stops before `0.3.1-0`. Future builds still require runtime testing.
+
 ## [0.10.0] - 2026-12-12
 
 ### 中文

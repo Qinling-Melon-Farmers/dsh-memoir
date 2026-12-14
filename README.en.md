@@ -12,21 +12,21 @@ No embeddings, vector database or cloud memory service. The npm package bundles 
 
 ## Quick installation
 
-**0.10.0 (2026-12-12)** supports DSH `0.3.0-rc.1` and retains the previous 0.2 range. Customize distillation per project or pause memory for a project or individual session.
+**0.10.1 (2026-12-14)** Corrects the DSH compatibility declaration. Tested on `0.3.0-rc.1` and `0.3.0-rc.2`. Later RCs in this line and the final `0.3.0` release pass the version check. Previously supported hosts remain supported. Upgrade from 0.10.0 to clear the RC.2 version block. Project and session settings, memories and snapshots are unchanged. Legacy log repair remains unavailable on 0.3.0 hosts.
 
-RC.1 requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before upgrading. Historical log repair is unavailable on this RC.
+DSH 0.3.0 RC requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before upgrading. Historical log repair is unavailable on this RC.
 
 **Web:** install or update the CLI, then add the plugin to the `web` profile:
 
 ```sh
-npm install --global @deepseek-ai/dsh@0.3.0-rc.1
-dsh plugin --profile web add dsh-memoir@0.10.0
+npm install --global @deepseek-ai/dsh@0.3.0-rc.2
+dsh plugin --profile web add dsh-memoir@0.10.1
 ```
 
-**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.10.0` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
+**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.10.1` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
 
 ```sh
-dsh plugin --profile desktop add dsh-memoir@0.10.0
+dsh plugin --profile desktop add dsh-memoir@0.10.1
 ```
 
 Web and Desktop manage plugin installation and activation separately. They share memory and settings files when using the same DSH_HOME and data paths; different homes or machines do not sync automatically. Reload the plugin after installation or upgrade, restarting the relevant `dsh web` or desktop application if needed. Refreshing a page alone does not reload host plugins. If the UI is missing, check the profile and host version first.
@@ -223,12 +223,13 @@ Apply holds the official session lease with hosts stopped throughout: a same-log
 <details>
 <summary>Expand host ranges, older plugin lines and upgrade limits</summary>
 
-0.10.0's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || 0.3.0-rc.1`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
+0.10.1's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
 
 | Pinned Memoir | DSH range | Notes |
 | --- | --- | --- |
-| `0.10.0` | Range above | Project and session controls, existing data retained |
-| `0.9.7` | Range above without 0.3 RC.1; development baseline `0.2.2-rc.3` | Earlier release; memory/settings/snapshot formats unchanged |
+| `0.10.1` | Range above | RC.2 compatibility fix |
+| `0.10.0` | Only RC.1 in the 0.3 series | Project and session controls, existing data retained |
+| `0.9.7` | Range above without 0.3.x; development baseline `0.2.2-rc.3` | Earlier release; memory/settings/snapshot formats unchanged |
 | `0.9.5` | 0.9.7 range excluding `0.2.3-alpha.3`; development baseline `0.2.2-rc.1` | Older release; recovery CLI does not support rc.2 / rc.3 |
 | `0.9.4` | `>=0.2.0-rc.1 <0.3.0-0 \|\| >=0.2.1-alpha.1 <0.2.1` | Historical SDK baseline `0.2.1-rc.5`; no 0.2.2-rc.1 adaptation |
 | `0.8.2` | `>=0.1.7-rc.1 <0.1.8-0` | Older 0.1.7 line, still affected by #14 |

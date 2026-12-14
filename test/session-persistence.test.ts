@@ -18,7 +18,7 @@ import { mountAgentLoop, mountAgentRegistry, mountNativeTools } from './agent-sd
 
 type BackendKind = 'none' | 'zstd' | 'sqlite'
 const backendKinds: BackendKind[] = ['none', 'zstd']
-if (['0.2.3-alpha.3', '0.3.0-rc.1'].includes(process.env.DSH_COMPAT_SWAP ?? '')) backendKinds.push('sqlite')
+if (process.env.DSH_COMPAT_SWAP === '0.2.3-alpha.3' || process.env.DSH_COMPAT_SWAP?.startsWith('0.3.0-') === true) backendKinds.push('sqlite')
 async function mountPersistence(ctx: Context, root: string, kind: BackendKind) {
   if (kind !== 'sqlite') return mountJsonlPersistence(ctx, { root, compression: kind })
   const module = await sessionSdk().load('@deepseek-ai/dsh-session-persistence-sqlite')

@@ -40,7 +40,7 @@ await build({
   define: {
     __MEMOIR_PACKAGE_INFO__: JSON.stringify({
       version: manifest.version,
-      hostRange: manifest.dsh.engines.dsh,
+      hostRange: manifest.engines.dsh,
       sdkBaseline: manifest.devDependencies['@deepseek-ai/dsh-agent'],
     }),
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
