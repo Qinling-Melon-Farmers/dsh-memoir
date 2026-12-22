@@ -314,14 +314,14 @@ test('memoir_record returns candidates before applying an explicit resolution', 
     const record = memoirRecordTool(store, new RetrievalEngine(store))
     const args = { section: 'lessons' as const, title: '发布认证', content: '使用 npm OIDC trusted publishing 发布。' }
 
-    const pending = (await record.execute(args, makeExec(ws.cwd))) as { action: string; recorded: boolean; candidates: Array<{ id: string; content: string }> }
+    const pending = (await record.execute(args, makeExec(ws.cwd))) as { action: string; recorded: boolean; candidates: Array<{ id: string; content: string; revision: string }> }
     assert.equal(pending.action, 'needs-resolution')
     assert.equal(pending.recorded, false)
     assert.equal(pending.candidates[0]?.id, old.id)
     assert.ok((pending.candidates[0]?.content.length ?? 0) <= 601, 'model-facing candidates stay bounded')
     assert.equal(store.entries(ws.cwd).length, 1)
 
-    const superseded = (await record.execute({ ...args, resolution: 'supersede', targetId: old.id }, makeExec(ws.cwd, 's-resolution', 8))) as { action: string; id: string }
+    const superseded = (await record.execute({ ...args, resolution: 'supersede', targetId: old.id, expectedRevision: pending.candidates[0]!.revision }, makeExec(ws.cwd, 's-resolution', 8))) as { action: string; id: string }
     assert.equal(superseded.action, 'superseded')
     assert.notEqual(superseded.id, old.id)
     assert.equal(store.entries(ws.cwd).find((entry) => entry.id === old.id)?.status, 'superseded')

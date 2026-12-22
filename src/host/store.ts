@@ -86,6 +86,7 @@ export interface MemoirEntry {
   title?: string
   content: string
   time: number
+  updatedAt?: number
   source?: MemoirSource
   // Optional in the TypeScript shape for source compatibility with legacy
   // callers; normalize() materializes these fields before persistence.
@@ -445,7 +446,53 @@ function normalizedSource(value: unknown, legacySessionId?: unknown): MemoirSour
 /**
  * The structured memory store.
  */
+export function entryRevision(entry: MemoirEntry): string {
+  // Serialize the same fields in a fixed order before and after disk reload.
+  const { id, section, title, content, time, updatedAt, source, tags, pinned, importance, status, supersedes } = entry
+  return createHash('sha256').update(JSON.stringify([id, section, title, content, time, updatedAt,
+    source?.sessionId, source?.turnId, tags, pinned, importance, status, supersedes])).digest('hex').slice(0, 24)
+}
+
+export class StaleEntry extends Error {}
+export interface WriteGuard {
+  expectedRevision?: string
+  targetRevisions?: Record<string, string>
+  sourceSession?: string
+  force?: boolean
+}
+
 export class MemoirStore {
+  readonly maintenance = { recorded: 0, updated: 0, superseded: 0, forceRecorded: 0, candidates: 0, unresolved: 0,
+    staleRejected: 0, sameSession: 0, crossSession: 0 }
+
+  stale(language = this.language()): never {
+    this.maintenance.staleRejected++
+    throw new StaleEntry(reliabilityCopy(language).candidateChanged)
+  }
+
+  private checkTargets(entries: MemoirEntry[], ids: string[] | undefined, guard: WriteGuard, owner?: MemoirEntry) {
+    if (!ids?.length) return
+    const byId = new Map(entries.map(row => [row.id, row]))
+    for (const id of ids) {
+      const target = byId.get(id)
+      // Keeping an existing edge is not a fresh replacement. Old targets may have been deleted.
+      if (owner?.supersedes?.includes(id) && !guard.targetRevisions?.[id]) continue
+      if (!target || id === owner?.id || target.status !== 'active') this.stale()
+      if (guard.targetRevisions && guard.targetRevisions[id] !== entryRevision(target)) this.stale()
+      // Restoring old entries must never allow a replacement cycle.
+      if (owner) {
+        const todo = [id], visited = new Set<string>()
+        while (todo.length) {
+          const next = todo.pop()!
+          if (next === owner.id) this.stale()
+          if (visited.has(next)) continue
+          visited.add(next)
+          todo.push(...(byId.get(next)?.supersedes ?? []))
+        }
+      }
+    }
+  }
+
   private inMutation = false
   /** The store file path. */
   readonly path: string
@@ -666,6 +713,7 @@ export class MemoirStore {
               // snapshot.file stays deep-equal to the on-disk file.
               ...(typeof e.title === 'string' && e.title !== '' ? { title: e.title } : {}),
               content: typeof e.content === 'string' ? e.content : '',
+              ...(typeof e.updatedAt === 'number' && Number.isFinite(e.updatedAt) ? { updatedAt: e.updatedAt } : {}),
               time: typeof e.time === 'number' && Number.isFinite(e.time) ? e.time : Date.now(),
               ...(normalizedSource(e.source, e.sessionId) !== undefined ? { source: normalizedSource(e.source, e.sessionId) } : {}),
               importance: normalizedImportance(e.importance),
@@ -776,7 +824,7 @@ export class MemoirStore {
   }
 
   /** Append one entry and regenerate the project markdown. Returns the entry. */
-  record(cwd: string, payload: EntryPayload, source?: MemoirSource | string): MemoirEntry {
+  record(cwd: string, payload: EntryPayload, source?: MemoirSource | string, guard: WriteGuard = {}): MemoirEntry {
     const error = validateEntryPayload(payload, this.language())
     if (error !== undefined) throw new Error(error)
     return this.mutateLocked(() => {
@@ -807,6 +855,7 @@ export class MemoirStore {
         ...(normalizedStrings(payload.supersedes) !== undefined ? { supersedes: normalizedStrings(payload.supersedes) } : {}),
         ...(normalizedStrings(payload.tags) !== undefined ? { tags: normalizedStrings(payload.tags) } : {}),
       }
+      this.checkTargets(project.entries, entry.supersedes, guard)
       const superseded = new Set(entry.supersedes ?? [])
       if (superseded.size > 0) {
         for (const existing of project.entries) {
@@ -816,6 +865,13 @@ export class MemoirStore {
       project.entries.push(entry)
       project.updatedAt = entry.time
       this.save(store)
+      if (superseded.size && entry.source?.sessionId) {
+        const previous = project.entries.find(row => superseded.has(row.id))
+        if (previous?.source?.sessionId) this.maintenance[previous.source.sessionId === entry.source.sessionId ? 'sameSession' : 'crossSession']++
+      }
+      if (superseded.size) this.maintenance.superseded++
+      else if (guard.force) this.maintenance.forceRecorded++
+      else this.maintenance.recorded++
       this.writeProjectFile(cwd)
       return entry
     })
@@ -839,14 +895,17 @@ export class MemoirStore {
   }
 
   /** Update an existing entry without deleting its id or creation time. */
-  update(cwd: string, id: string, patch: EntryUpdate): MemoirEntry | undefined {
+  update(cwd: string, id: string, patch: EntryUpdate, guard: WriteGuard = {}): MemoirEntry | undefined {
     const error = validateEntryUpdate(patch, this.language())
     if (error !== undefined) throw new Error(error)
     return this.mutateLocked(() => {
       const store = this.load()
       const project = store.projects[projectKey(cwd)]
       const entry = project?.entries.find((candidate) => candidate.id === id)
+      if (guard.expectedRevision !== undefined && (!entry || guard.expectedRevision !== entryRevision(entry))) this.stale()
       if (entry === undefined) return undefined
+      const added = new Set(normalizedStrings(patch.supersedes)?.filter(id => !entry.supersedes?.includes(id) || guard.targetRevisions?.[id]))
+      this.checkTargets(project.entries, [...added], guard, entry)
       if (patch.section !== undefined) entry.section = patch.section
       if (patch.title !== undefined) {
         const title = patch.title?.trim() ?? ''
@@ -862,7 +921,7 @@ export class MemoirStore {
         if (supersedes === undefined || supersedes.length === 0) delete entry.supersedes
         else {
           entry.supersedes = supersedes
-          const targets = new Set(supersedes)
+          const targets = added
           for (const candidate of project.entries) {
             if (candidate.id !== entry.id && targets.has(candidate.id)) candidate.status = 'superseded'
           }
@@ -873,8 +932,15 @@ export class MemoirStore {
         if (tags === undefined) delete entry.tags
         else entry.tags = tags
       }
+      if (patch.content !== undefined || patch.title !== undefined) entry.updatedAt = Date.now()
       project.updatedAt = Date.now()
       this.save(store)
+      if (added.size) this.maintenance.superseded++
+      else this.maintenance.updated++
+      if (guard.sourceSession && entry.source?.sessionId) {
+        if (entry.source.sessionId === guard.sourceSession) this.maintenance.sameSession++
+        else this.maintenance.crossSession++
+      }
       this.writeProjectFile(cwd)
       return entry
     })

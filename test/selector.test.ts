@@ -90,11 +90,11 @@ test('lifecycle selector excludes archived entries and boosts pinned importance'
   assert.deepEqual(ranked.map((item) => item.entry.id), ['pinned', 'normal'])
 })
 
-test('compact format has no ids-ts-style metadata leaks', () => {
+test('compact format includes only a stable entry ID and content', () => {
   const line = compactLine({ id: 'x', section: 'work', title: '标题', content: '多\n行   正文', time: 1 })
-  assert.equal(line, '- 标题：多 行 正文')
+  assert.equal(line, '- [x] 标题：多 行 正文')
   assert.ok(!line.includes('1700'), 'no timestamps')
-  assert.ok(!line.includes('id-'), 'no ids')
+  assert.ok(line.includes('[x]'))
 })
 
 test('renderHotMemory groups Actions/Lessons and Recent state deterministically', () => {

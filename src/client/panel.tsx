@@ -7,6 +7,8 @@ import { ScopeSettings } from './scope-settings.js'
 
 import { Fragment, useEffect, useId, useMemo, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { SECTION_KEYS } from './i18n.js'
+import { MemoirApiError } from './api.js'
+import { HealthPanel } from './health.js'
 import type { MemoirApi, WireDiagnostics, WireEntry, WireHotMemory, WireMemoirSettings, WireProject, WireRecordResolution, WireRecordResult, WireSearchResult, WireSimilarityCandidate } from './api.js'
 import type { CwdTracker } from './cwd.js'
 import type { PanelController } from './controller.js'
@@ -333,14 +335,14 @@ type AddPayload = {
   supersedes: string[]
 }
 
-function AddForm({ t, onSubmit, onCancel }: { t: (key: string) => string; onSubmit: (payload: AddPayload) => void; onCancel: () => void }) {
-  const [section, setSection] = useState<SectionKey>('lessons')
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [importance, setImportance] = useState('3')
-  const [pinned, setPinned] = useState(false)
-  const [tags, setTags] = useState('')
-  const [supersedes, setSupersedes] = useState('')
+function AddForm({ t, onSubmit, onCancel, initial }: { initial?: AddPayload; t: (key: string) => string; onSubmit: (payload: AddPayload) => void; onCancel: () => void }) {
+  const [section, setSection] = useState<SectionKey>(initial?.section ?? 'lessons')
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [content, setContent] = useState(initial?.content ?? '')
+  const [importance, setImportance] = useState(String(initial?.importance ?? 3))
+  const [pinned, setPinned] = useState(initial?.pinned ?? false)
+  const [tags, setTags] = useState((initial?.tags ?? []).join(', '))
+  const [supersedes, setSupersedes] = useState((initial?.supersedes ?? []).join(', '))
   const submit = () => {
     if (content.trim() === '') return
     onSubmit({
@@ -402,8 +404,9 @@ function AddForm({ t, onSubmit, onCancel }: { t: (key: string) => string; onSubm
   )
 }
 
-function SimilarityCandidateCard({ candidate, t, busy, onResolve }: {
+function SimilarityCandidateCard({ candidate, t, busy, onResolve, openSource }: {
   candidate: WireSimilarityCandidate
+  openSource?: (sessionId: string, turnId?: number) => void
   t: (key: string) => string
   busy: boolean
   onResolve: (resolution: WireRecordResolution, targetId: string) => void
@@ -415,6 +418,7 @@ function SimilarityCandidateCard({ candidate, t, busy, onResolve }: {
         <strong>{candidate.entry.title ?? candidate.entry.content.slice(0, 100)}</strong>
         <span className="memoir-score-static">{Math.round(candidate.score * 100)}%</span>
       </div>
+      <EntryMeta entry={candidate.entry} t={t} openSource={openSource} />
       {candidate.entry.title !== undefined ? <div className="memoir-similarity-content">{candidate.entry.content}</div> : null}
       <div className="memoir-similarity-components">
         BM25 {Math.round(candidate.components.bm25 * 100)}% · {t('similarity.titleScore')} {Math.round(candidate.components.title * 100)}% · Jaccard {Math.round(candidate.components.tokenJaccard * 100)}%
@@ -430,8 +434,9 @@ function SimilarityCandidateCard({ candidate, t, busy, onResolve }: {
   )
 }
 
-function SimilarityResolution({ result, t, busy, onResolve, onBack }: {
+function SimilarityResolution({ result, t, busy, onResolve, onBack, openSource }: {
   result: WireRecordResult
+  openSource?: (sessionId: string, turnId?: number) => void
   t: (key: string) => string
   busy: boolean
   onResolve: (resolution: WireRecordResolution, targetId?: string) => void
@@ -442,7 +447,7 @@ function SimilarityResolution({ result, t, busy, onResolve, onBack }: {
       <div className="memoir-similarity-title">{t('similarity.title')}</div>
       <div className="memoir-settings-description">{t('similarity.description')}</div>
       {result.candidates.map((candidate) => (
-        <SimilarityCandidateCard key={candidate.entry.id} candidate={candidate} t={t} busy={busy} onResolve={onResolve} />
+        <SimilarityCandidateCard key={candidate.entry.id} candidate={candidate} t={t} busy={busy} onResolve={onResolve} openSource={openSource} />
       ))}
       <div className="memoir-similarity-footer">
         <button type="button" className="memoir-iconbtn" disabled={busy} onClick={onBack}>{t('similarity.back')}</button>
@@ -669,13 +674,14 @@ export function MemoirSettingsPanel({ api, t, refreshKey, onChanged, defaultOpen
   )
 }
 
-type PanelSurface = 'browse' | 'settings' | 'hot-memory' | 'diagnostics'
+type PanelSurface = 'browse' | 'settings' | 'hot-memory' | 'diagnostics' | 'health'
 
 const PANEL_SURFACES: Array<{ id: PanelSurface; label: string }> = [
   { id: 'browse', label: 'surface.browse' },
   { id: 'settings', label: 'surface.settings' },
   { id: 'hot-memory', label: 'surface.hotMemory' },
   { id: 'diagnostics', label: 'surface.diagnostics' },
+  { id: 'health', label: 'health.title' },
 ]
 
 export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD_TRACKER, cwd: fixedCwd, t, openSource, onClose, announceOnOpen = false }: PanelProps) {
@@ -695,6 +701,7 @@ export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD
   const [statusFilter, setStatusFilter] = useState<MemoirStatus | 'all'>('active')
   const [sectionFilter, setSectionFilter] = useState<SectionKey | 'all'>('all')
   const [formOpen, setFormOpen] = useState(false)
+  const [draft, setDraft] = useState<AddPayload | undefined>()
   const [pendingRecord, setPendingRecord] = useState<{ payload: AddPayload; result: WireRecordResult } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [project, setProject] = useState<WireProject | null>(null)
@@ -797,17 +804,22 @@ export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD
 
   const onRecord = (payload: AddPayload, resolution?: WireRecordResolution, targetId?: string) => {
     setBusy(true)
-    api.record({ path: cwd, ...payload, ...(resolution !== undefined ? { resolution } : {}), ...(targetId !== undefined ? { targetId } : {}) })
+    const revision = pendingRecord?.result.candidates.find((candidate) => candidate.entry.id === targetId)?.revision
+    api.record({ path: cwd, ...payload, ...(resolution !== undefined ? { resolution } : {}), ...(targetId !== undefined ? { targetId } : {}), ...(revision !== undefined ? { expectedRevision: revision } : {}) })
       .then((result) => {
         if (result.action === 'needs-resolution') {
           setPendingRecord({ payload, result })
           return
         }
         setPendingRecord(null)
+        setDraft(undefined)
         setFormOpen(false)
         reload()
       })
-      .catch((e: Error) => setError(`${t('record.failed')}: ${e.message}`))
+      .catch((e: Error) => {
+        if (e instanceof MemoirApiError && e.status === 409) { setDraft(payload); setPendingRecord(null); reload(); setError(t('health.recordConflict')) }
+        else setError(`${t('record.failed')}: ${e.message}`)
+      })
       .finally(() => setBusy(false))
   }
 
@@ -959,13 +971,14 @@ export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD
           <div className="memoir-surface-scroll memoir-scroll-region" data-dsh-part="browse-scroll" tabIndex={0} aria-label={t('surface.browse')}>
             {formOpen && tab === 'project' && cwd !== ''
               ? pendingRecord === null
-                ? <AddForm t={t} onSubmit={onRecord} onCancel={() => setFormOpen(false)} />
+                ? <AddForm t={t} initial={draft} onSubmit={onRecord} onCancel={() => { setDraft(undefined); setFormOpen(false) }} />
                 : <SimilarityResolution
                     result={pendingRecord.result}
+                    openSource={openSource}
                     t={t}
                     busy={busy}
                     onResolve={(resolution, targetId) => onRecord(pendingRecord.payload, resolution, targetId)}
-                    onBack={() => setPendingRecord(null)}
+                    onBack={() => { setDraft(pendingRecord.payload); setPendingRecord(null) }}
                   />
               : null}
             <div className="memoir-body" aria-busy={loading || busy}>
@@ -1034,6 +1047,10 @@ export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD
           </div>
         </section>
 
+        <section id={`${panelId}-health-panel`} className="memoir-surface" role="tabpanel" aria-labelledby={`${panelId}-health-tab`} hidden={surface !== 'health'}>
+          {surface === 'health' && <HealthPanel key={cwd} api={api} cwd={cwd} t={t} openSource={openSource} onChanged={reload} />}
+        </section>
+
         <section id={`${panelId}-diagnostics-panel`} className="memoir-surface" role="tabpanel" aria-labelledby={`${panelId}-diagnostics-tab`} hidden={surface !== 'diagnostics'}>
           <div className="memoir-surface-scroll" data-dsh-part="diagnostics-scroll" tabIndex={0} aria-label={t('surface.diagnostics')}>
             <div className="memoir-surface-card" data-dsh-part="diagnostics">
@@ -1041,6 +1058,7 @@ export function MemoirPanel({ sessionId, controller, api, cwdTracker = EMPTY_CWD
               {diag === null
                 ? <div className="memoir-empty">{t('diag.unavailable')}</div>
                 : <div className="memoir-diagnostics-body">
+                    {diag.maintenance ? <div data-dsh-part="maintenance"><h4>{t('maintenance.title')}</h4>{Object.entries(diag.maintenance).map(([key, value]) => <div key={key}>{t(`maintenance.${key}`)}: {value}</div>)}</div> : null}
                     {diag.autoDistill ? <div>
                       <h4>{t('distill.title')}</h4>
                       <div>{t('distill.worked')}: {diag.autoDistill.workedTurns} · {t('distill.agents')}: {diag.autoDistill.agents}/1024</div>

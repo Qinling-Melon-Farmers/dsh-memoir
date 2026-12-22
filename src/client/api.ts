@@ -9,8 +9,10 @@ import type { MemoirLanguage } from '../host/languages.js'
 
 /** Error carrying the route's JSON error message. */
 export class MemoirApiError extends Error {
-  constructor(message: string) {
+  readonly status?: number
+  constructor(message: string, status?: number) {
     super(message)
+    this.status = status
     this.name = 'MemoirApiError'
   }
 }
@@ -27,14 +29,14 @@ export async function readEnvelope(response: EnvelopeResponse): Promise<unknown>
   try {
     body = await response.json()
   } catch {
-    throw new MemoirApiError(`HTTP ${response.status}: invalid JSON response`)
+    throw new MemoirApiError(`HTTP ${response.status}: invalid JSON response`, response.status)
   }
   if (typeof body !== 'object' || body === null || (body as { ok?: boolean }).ok !== true) {
     const record = body as { error?: { message?: string } } | null
     const message = record && typeof record.error === 'object' && record.error !== null && typeof record.error.message === 'string'
       ? record.error.message
       : `HTTP ${response.status}`
-    throw new MemoirApiError(message)
+    throw new MemoirApiError(message, response.status)
   }
   return (body as { value: unknown }).value
 }
@@ -52,6 +54,7 @@ export function query(params: Record<string, string | undefined>): string {
 /** One memory entry as the panel sees it over the wire. */
 export interface WireEntry {
   id: string
+  revision?: string
   section: SectionKey
   title?: string
   content: string
@@ -78,6 +81,7 @@ export interface WireProject {
 
 /** The host /diagnostics payload (v0.4 observability, v0.4.2 extended). */
 export interface WireDiagnostics {
+  maintenance?: Record<'recorded' | 'updated' | 'superseded' | 'forceRecorded' | 'candidates' | 'unresolved' | 'staleRejected' | 'sameSession' | 'crossSession' | 'reminders' | 'distilled', number>
   snapshotPersistence?: {
     restored: number; created: number; failures: number
     lastStatus: 'idle' | 'restored' | 'created' | 'volatile'
@@ -171,6 +175,7 @@ export type WireRecordResolution = 'update' | 'supersede' | 'force-record'
 export type WireRecordAction = 'recorded' | 'needs-resolution' | 'updated' | 'superseded' | 'force-recorded'
 
 export interface WireSimilarityCandidate {
+  revision?: string
   kind: 'duplicate' | 'conflict'
   score: number
   components: { bm25: number; title: number; tokenJaccard: number }
@@ -205,6 +210,7 @@ export interface RecordPayload {
   tags?: string[]
   resolution?: WireRecordResolution
   targetId?: string
+  expectedRevision?: string
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<EnvelopeResponse>
@@ -218,7 +224,16 @@ export interface WireScope {
   overrides: Partial<Pick<WireMemoirSettings, DistillKey>>
 }
 
+export interface WireHealth {
+  items: Array<{ kind: 'duplicate' | 'conflict' | 'stale'; id: string; otherId?: string; score: number; reasons: string[] }>
+  entries: Array<WireEntry & { revision: string }>
+}
+
 export class MemoirApi {
+  async health(path: string): Promise<WireHealth> {
+    return readEnvelope(await this.fetchImpl('/api/dsh-memoir/health' + query({ path }))) as Promise<WireHealth>
+  }
+
   async scope(path: string, sessionId?: string, change?: WireScope): Promise<WireScope> {
     const response = await this.fetchImpl('/api/dsh-memoir/scopes' + query({ path, sessionId }), change && {
       method: 'PUT',
@@ -325,7 +340,7 @@ export class MemoirApi {
   }
 
   /** Update entry content or lifecycle metadata without deleting. */
-  async update(payload: { path: string; id: string; section?: SectionKey; title?: string | null; content?: string; importance?: number; pinned?: boolean; status?: MemoirStatus; supersedes?: string[]; tags?: string[] }): Promise<{ entry: WireEntry | null; updated: boolean }> {
+  async update(payload: { path: string; id: string; section?: SectionKey; title?: string | null; content?: string; importance?: number; pinned?: boolean; status?: MemoirStatus; supersedes?: string[]; tags?: string[]; expectedRevision?: string; targetRevisions?: Record<string, string> }): Promise<{ entry: WireEntry | null; updated: boolean }> {
     const response = await this.fetchImpl('/api/dsh-memoir/entries', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },

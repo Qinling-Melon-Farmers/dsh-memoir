@@ -3,7 +3,7 @@
  * system-prompt injection under a token budget, and renders it compactly.
  *
  * Deterministic: fixed entries + budget + clock + language produce the same text (a
- * requirement for stable prompt prefixes). No ids / sessionIds / timestamps /
+ * requirement for stable prompt prefixes). Include stable entry IDs. No sessionIds / timestamps /
  * repeated section labels in the injected text — those burn tokens without
  * changing behavior.
  */
@@ -47,7 +47,7 @@ interface ScoredEntry {
  * hot memory in v0.4).
  */
 export declare function rankEntries(entries: MemoirEntry[], now?: number): ScoredEntry[];
-/** Compact bullet for one entry: title prefix + content (no ids/timestamps). */
+/** Compact bullet for one entry: stable ID + title + content. */
 export declare function compactLine(entry: MemoirEntry, language?: MemoirLanguage): string;
 /** The injected header line. */
 export declare const HOT_MEMORY_HEADER = "[Project memory]";

@@ -361,6 +361,8 @@ export async function apply(ctx: Context, config?: Config): Promise<void> {
       return {
         storeRevision: stats.revision,
         autoDistill: distillDiagnostics.snapshot(),
+        maintenance: { ...store.maintenance, reminders: distillDiagnostics.snapshot().counts.queued ?? 0,
+          distilled: distillDiagnostics.snapshot().writes.afterReminder },
         snapshotEpoch: stats.epoch,
         cache: stats,
         snapshotCount: snapshotManager.size,

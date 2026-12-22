@@ -125,3 +125,25 @@ export declare function reliabilityCopy(language: MemoirLanguage): {
 export declare function languageFrom(source: MemoirLanguageSource | undefined): MemoirLanguage;
 export declare function hostCopy(language: MemoirLanguage): HostCopy;
 export declare function sectionCopy(section: SectionKey, language: MemoirLanguage): SectionCopy;
+export declare const maintenanceCopy: {
+    readonly zh: {
+        readonly id: "仅限当前项目的活跃记忆 ID，精确读取，不与其他筛选组合。";
+        readonly revision: "原样传回候选的 revision；确认 update 或 supersede 时必填。版本变化后重新读取。";
+        readonly related: "相关记录（仅供参考，已保存）";
+    };
+    readonly en: {
+        readonly id: "Exact active ID in this project only. Use without search filters.";
+        readonly revision: "Copy the candidate revision verbatim. Required to confirm update or supersede. Read again on conflict.";
+        readonly related: "Related entries (advisory, already saved)";
+    };
+    readonly de: {
+        readonly id: "Aktive ID im aktuellen Projekt, ohne andere Filter.";
+        readonly revision: "Übernimm die revision des Kandidaten unverändert. Für update oder supersede erforderlich. Bei Konflikten erneut lesen.";
+        readonly related: "Ähnliche Einträge (Hinweis, bereits gespeichert)";
+    };
+    readonly ru: {
+        readonly id: "Точный ID активной записи текущего проекта. Без других фильтров.";
+        readonly revision: "Передай revision кандидата без изменений. Обязательно для подтверждения update или supersede. При конфликте прочитай заново.";
+        readonly related: "Связанные записи (для справки, уже сохранено)";
+    };
+};

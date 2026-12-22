@@ -127,13 +127,11 @@ export interface HostCopy {
 
 const zh: HostCopy = {
   distillOrigin: turn => `来源工作回合：${turn}。这是独立的记忆收尾回合，不是新的用户任务。\n`,
-  guidance:
-    'dsh-memoir 提供项目持久记忆。下方仅注入本项目高优先级记忆；' +
-    '需要历史细节时调用 memoir_read；产生可复用的工作结论、经验或后续行动时调用 memoir_record。',
+  guidance: "对照当前项目持久记忆 [ID]。相同结论跳过；同一事项有进展用 memoir_update(id) 合并并保留仍有效的细节；新证据推翻旧结论用 memoir_record(supersedes=[旧ID]) 保留历史。条件或环境不同则分开记录。仅新事实用 memoir_record。目标不清先用 memoir_read 按主题或 id 核实，不能确定就不要改写。",
   sectionHeading: '## 项目持久记忆（自动注入）',
   distillPrompt:
     '（dsh-memoir 自动收尾）来源工作回合已结束，请只归纳该已完成回合，不重新执行任务，不把后续用户输入当作本次收尾目标：\n' +
-    '1. 若本轮有实质产出、踩坑结论或下一步安排，调用 memoir_record 分条记录（section 可选 work 工作记录 / lessons 经验教训 / actions 行动指南，可用 title 一句话概括）；\n' +
+    "1. 对照当前项目的记忆 [ID]。相同结论跳过；同一事项有进展用 memoir_update(id) 合并并保留仍有效的细节；新证据推翻旧结论用 memoir_record(supersedes=[旧ID]) 保留历史。条件或环境不同则分开记录。仅新事实用 memoir_record。目标不清先用 memoir_read 按主题或 id 核实，不能确定就不要改写。\n" +
     '2. 若本轮已经记录过、或没有值得沉淀的内容，直接回复“本轮无需沉淀”，不要调用任何工具。\n' +
     '只保留已验证的稳定决策、可复用经验、后续行动和环境约束；保留否定条件与适用范围，不把猜测或计划写成完成事实。不要保存密钥、访问令牌或逐步工具日志。已有结论优先 memoir_update，冲突需显式替代。\n' +
     '最终回复保持一句话以内，不要展开。',
@@ -256,13 +254,11 @@ const zh: HostCopy = {
 
 const en: HostCopy = {
   distillOrigin: turn => `Source work turn: ${turn}. This is a separate memory-only follow-up, not a new user task.\n`,
-  guidance:
-    'dsh-memoir provides persistent project memory. Only high-priority memory for this project is injected below; ' +
-    'call memoir_read for historical details, and call memoir_record when you produce reusable conclusions, lessons, or follow-up actions.',
+  guidance: "Compare persistent project memory [ID]. Skip unchanged facts. Merge progress with memoir_update(id), retaining valid details. When evidence invalidates a conclusion, preserve history via memoir_record(supersedes=[old ID]). Keep different conditions separate. Use memoir_record for new facts. If unsure, check memoir_read by topic or id first and avoid guessing.",
   sectionHeading: '## Persistent project memory (automatically injected)',
   distillPrompt:
     '(dsh-memoir automatic wrap-up) The source work turn has ended. Distill only that completed work; do not repeat the task or treat later user input as this reminder\'s target:\n' +
-    '1. If the turn produced substantive work, a reusable lesson, or a next action, call memoir_record once per item (section: work, lessons, or actions; use title for a one-line summary).\n' +
+    "1. Compare project memories [ID]. Skip unchanged facts. Merge progress with memoir_update(id), retaining valid details. When evidence invalidates a conclusion, preserve history via memoir_record(supersedes=[old ID]). Keep different conditions separate. Use memoir_record for new facts. If unsure, check memoir_read by topic or id first and avoid guessing.\n" +
     '2. If the turn was already recorded or has nothing worth preserving, reply “Nothing to distill for this turn” without calling any tool.\n' +
     'Keep only verified stable decisions, reusable lessons, next actions, and environment constraints. Preserve negation and scope; never turn guesses or plans into completed facts. Exclude secrets, access tokens, and step-by-step tool logs. Prefer memoir_update for existing conclusions and explicit superseding for conflicts.\n' +
     'Keep the final reply to one sentence and do not elaborate.',
@@ -428,3 +424,26 @@ export function hostCopy(language: MemoirLanguage): HostCopy {
 export function sectionCopy(section: SectionKey, language: MemoirLanguage): SectionCopy {
   return dictionaries[language].sections[section]
 }
+
+export const maintenanceCopy = {
+  "zh": {
+    "id": "仅限当前项目的活跃记忆 ID，精确读取，不与其他筛选组合。",
+    "revision": "原样传回候选的 revision；确认 update 或 supersede 时必填。版本变化后重新读取。",
+    "related": "相关记录（仅供参考，已保存）"
+  },
+  "en": {
+    "id": "Exact active ID in this project only. Use without search filters.",
+    "revision": "Copy the candidate revision verbatim. Required to confirm update or supersede. Read again on conflict.",
+    "related": "Related entries (advisory, already saved)"
+  },
+  "de": {
+    "id": "Aktive ID im aktuellen Projekt, ohne andere Filter.",
+    "revision": "Übernimm die revision des Kandidaten unverändert. Für update oder supersede erforderlich. Bei Konflikten erneut lesen.",
+    "related": "Ähnliche Einträge (Hinweis, bereits gespeichert)"
+  },
+  "ru": {
+    "id": "Точный ID активной записи текущего проекта. Без других фильтров.",
+    "revision": "Передай revision кандидата без изменений. Обязательно для подтверждения update или supersede. При конфликте прочитай заново.",
+    "related": "Связанные записи (для справки, уже сохранено)"
+  }
+} as const

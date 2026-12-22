@@ -55,6 +55,7 @@ export interface MemoirEntry {
     title?: string;
     content: string;
     time: number;
+    updatedAt?: number;
     source?: MemoirSource;
     importance?: number;
     pinned?: boolean;
@@ -184,7 +185,29 @@ export declare function validateEntryUpdate(payload: unknown, language?: MemoirL
 /**
  * The structured memory store.
  */
+export declare function entryRevision(entry: MemoirEntry): string;
+export declare class StaleEntry extends Error {
+}
+export interface WriteGuard {
+    expectedRevision?: string;
+    targetRevisions?: Record<string, string>;
+    sourceSession?: string;
+    force?: boolean;
+}
 export declare class MemoirStore {
+    readonly maintenance: {
+        recorded: number;
+        updated: number;
+        superseded: number;
+        forceRecorded: number;
+        candidates: number;
+        unresolved: number;
+        staleRejected: number;
+        sameSession: number;
+        crossSession: number;
+    };
+    stale(language?: "zh" | "en" | "de" | "ru"): never;
+    private checkTargets;
     private inMutation;
     /** The store file path. */
     readonly path: string;
@@ -282,11 +305,11 @@ export declare class MemoirStore {
         updatedAt: number;
     }>;
     /** Append one entry and regenerate the project markdown. Returns the entry. */
-    record(cwd: string, payload: EntryPayload, source?: MemoirSource | string): MemoirEntry;
+    record(cwd: string, payload: EntryPayload, source?: MemoirSource | string, guard?: WriteGuard): MemoirEntry;
     /** Remove one entry by id; regenerates the project markdown. */
     remove(cwd: string, id: string): boolean;
     /** Update an existing entry without deleting its id or creation time. */
-    update(cwd: string, id: string, patch: EntryUpdate): MemoirEntry | undefined;
+    update(cwd: string, id: string, patch: EntryUpdate, guard?: WriteGuard): MemoirEntry | undefined;
     /** Render one entry as a markdown bullet line. */
     renderEntryLine(entry: MemoirEntry): string;
     /** Cheap O(1) signature of one project's entries (count + tail id/time). */

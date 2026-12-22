@@ -20,7 +20,7 @@ const packageJson = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 }
 
 test('development retains existing prereleases and admits the tested 0.2.3 alpha and 0.3 RC', { skip: swapProbe && 'non-baseline compat probe' }, () => {
-  assert.equal(packageJson.version, '0.10.1')
+  assert.equal(packageJson.version, '0.11.0')
   const range = '>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0'
   assert.equal(packageJson.dsh?.engines?.dsh, range)
   assert.equal(packageJson.peerDependencies?.['@deepseek-ai/dsh-llm'], range)
@@ -28,7 +28,7 @@ test('development retains existing prereleases and admits the tested 0.2.3 alpha
   assert.equal(packageJson.dependencies, undefined, 'the published package keeps zero bundled runtime dependencies')
 })
 
-test('v0.10.1 injects native client providers and pins the 0.2.2-rc.3 baseline', { skip: swapProbe && 'non-baseline compat probe' }, () => {
+test('v0.11.0 injects native client providers and pins the 0.2.2-rc.3 baseline', { skip: swapProbe && 'non-baseline compat probe' }, () => {
   assert.deepEqual(packageJson.dsh?.client?.inject, [
     '@deepseek-ai/dsh-api-session-controller',
     '@deepseek-ai/dsh-client-ui-renderer',

@@ -265,3 +265,24 @@ test('createCwdTracker follows session switches and disposes', () => {
   sessions._switch({ current: 's1', byId: sessions.list.getSnapshot().byId })
   assert.equal(notified, 1, 'disposed subscription does not notify')
 })
+
+test('health API sends read-only project query and revision-guarded individual updates', async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  const api = new MemoirApi(async (url, init) => {
+    calls.push({ url, init })
+    return envelopeResponse(200, JSON.stringify({ ok: true, value: url.includes('/health') ? { items: [], entries: [] } : { updated: true } }))
+  })
+  assert.deepEqual(await api.health('C:\\project name'), { items: [], entries: [] })
+  assert.equal(calls[0].url, '/api/dsh-memoir/health?path=C%3A%5Cproject+name')
+  assert.equal(calls[0].init, undefined)
+  await api.update({ path: 'p', id: 'keep', expectedRevision: 'r1', supersedes: ['old'], targetRevisions: { old: 'r2' } })
+  assert.equal(calls[1].init?.method, 'PATCH')
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { path: 'p', id: 'keep', expectedRevision: 'r1', supersedes: ['old'], targetRevisions: { old: 'r2' } })
+  await api.record({ path: 'p', section: 'note', content: 'new', resolution: 'update', targetId: 'old', expectedRevision: 'r2' })
+  assert.equal(JSON.parse(String(calls[2].init?.body)).expectedRevision, 'r2')
+})
+
+test('API errors retain HTTP conflict status', async () => {
+  await assert.rejects(() => readEnvelope(envelopeResponse(409, JSON.stringify({ ok: false, error: { message: 'stale' } }))),
+    (error: unknown) => error instanceof MemoirApiError && error.status === 409)
+})

@@ -12,28 +12,26 @@ No embeddings, vector database or cloud memory service. The npm package bundles 
 
 ## Quick installation
 
-**0.10.1 (2026-12-14)** Corrects the DSH compatibility declaration. Tested on `0.3.0-rc.1` and `0.3.0-rc.2`. Later RCs in this line and the final `0.3.0` release pass the version check. Previously supported hosts remain supported. Upgrade from 0.10.0 to clear the RC.2 version block. Project and session settings, memories and snapshots are unchanged. Legacy log repair remains unavailable on 0.3.0 hosts.
+**0.11.0 (2026-12-23)** Update ongoing work across sessions, preserve the history of changed decisions, and review older records in Memory health. Verified with DSH `0.3.0-rc.4`.
 
 DSH 0.3.0 RC requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before upgrading. Historical log repair is unavailable on this RC.
 
 **Web:** install or update the CLI, then add the plugin to the `web` profile:
 
 ```sh
-npm install --global @deepseek-ai/dsh@0.3.0-rc.2
-dsh plugin --profile web add dsh-memoir@0.10.1
+npm install --global @deepseek-ai/dsh@0.3.0-rc.4
+dsh plugin --profile web add dsh-memoir@0.11.0
 ```
 
-**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.10.1` through Desktop's native Plugins manager, or use a CLI pointing to the same DSH_HOME to add it to the `desktop` profile:
-
-```sh
-dsh plugin --profile desktop add dsh-memoir@0.10.1
-```
+**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.11.0`.
 
 Web and Desktop manage plugin installation and activation separately. They share memory and settings files when using the same DSH_HOME and data paths; different homes or machines do not sync automatically. Reload the plugin after installation or upgrade, restarting the relevant `dsh web` or desktop application if needed. Refreshing a page alone does not reload host plugins. If the UI is missing, check the profile and host version first.
 
 DSH `0.2.2-rc.5` is additionally verified; the development baseline remains rc.3. The recovery CLI accepts only [reviewed versions](./SESSION_RECOVERY.md), not every backend within the runtime range.
 
 ## UI preview
+
+![Memory health with two matching demo records](./picture/v0.11.0-health-en.png)
 
 **0.9.6:** the left-side Memory entry opens the panel directly, with separate Browse, Settings, Hot Memory and Diagnostics views. Native light-theme preview with Chinese UI:
 
@@ -92,6 +90,14 @@ Importance ranges from 1–5, with **3** as the neutral default; pinning adds se
 
 Project memory stays anchored to the original session project when the execution directory changes. Agent writes retain trusted session/turn provenance, degrading to session-only when necessary. The panel copies identifiers and makes a best-effort jump to the source session, without promising navigation to the exact turn. Manual GUI entries cannot spoof trusted provenance.
 
+### When to update a memory
+
+- **Same decision, more progress** — read the existing ID with `memoir_read({id, detail: "full"})` and pass its revision as `expectedRevision` to `memoir_update`. Keep valid constraints when rewriting text.
+- **A decision changed** — record the new rule with `supersedes: [oldId]`. If a similarity check requests a decision, return the selected `targetId`, its `expectedRevision` and `resolution: "update"` or `"supersede"`. On conflict, read again. Keep rules for different environments separate.
+- **No new fact** — skip the write. The assistant decides whether to call a tool. Updated guidance cannot guarantee a call.
+
+Open **Memory health** to compare sources and text within the current project. The scan is read-only and bounded, so it may miss matches. The 90-day marker is a reminder to review. Confirm individual changes or ignore a suggestion until the next scan. Diagnostics count events since this host started, including requests for a decision, not an outstanding task count.
+
 ### Automatic distillation and language
 
 Automatic distillation is observable, cancelable model work, rather than silent chat scraping or a free background task. Defaults are `1 / 0 / 1`: each eligible worked turn, no extra cooldown, at least one tool call. `autoDistillEvery`, `autoDistillCooldownMin` and `autoDistillMinTools` use AND semantics and are isolated per agent. Idle, aborted, subagent and successfully recorded turns are skipped; cooldown advances only after a successful reminder.
@@ -134,13 +140,13 @@ About & help shows the plugin version, host range, SDK baseline and maintainer. 
 
 ### Local performance reference
 
-These fixed synthetic-corpus measurements were taken on 2026-11-13 with the **0.9.6 release candidate** (Windows x64, Node 24.19.0), as a reference for this release, not an independent comparison against 0.9.5:
+**0.11.0** on Windows x64, Node 24.22.3, using a fixed synthetic corpus. The Top-5 recall probe found 36/36 targets. The separate 88-case similarity suite detected 45/45 expected candidates with no false positives. It includes 72 template variants and does not measure real-world model accuracy.
 
 | Memories | Mean uncached search | Mean cached search | Mean Hot Memory build | Estimated injected tokens |
 | --- | --- | --- | --- | --- |
-| 1,000 | 0.880 ms | 1.126 µs | 0.429 ms | 916 |
-| 10,000 | 8.143 ms | 1.066 µs | 1.561 ms | 902 |
-| 100,000 | 104.255 ms | 0.990 µs | 14.788 ms | 917 |
+| 1,000 | 1.037 ms | 1.138 µs | 0.463 ms | 910 |
+| 10,000 | 9.956 ms | 1.068 µs | 1.775 ms | 924 |
+| 100,000 | 113.163 ms | 0.898 µs | 15.968 ms | 907 |
 
 Cache statistics use actual counters: two requests for each of 20 distinct queries produced a 50% hit rate, determined by that access pattern. This is the local retrieval cache, not a model provider's KV cache. Latencies are loop averages from one run, without P95 measurements; token estimates do not measure billing savings. See the [benchmark report](./bench/report.md) for methodology, cold-load and index-build costs.
 
@@ -223,10 +229,11 @@ Apply holds the official session lease with hosts stopped throughout: a same-log
 <details>
 <summary>Expand host ranges, older plugin lines and upgrade limits</summary>
 
-0.10.1's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
+0.11.0's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
 
 | Pinned Memoir | DSH range | Notes |
 | --- | --- | --- |
+| `0.11.0` | Range above | Cross-session updates and Memory health |
 | `0.10.1` | Range above | RC.2 compatibility fix |
 | `0.10.0` | Only RC.1 in the 0.3 series | Project and session controls, existing data retained |
 | `0.9.7` | Range above without 0.3.x; development baseline `0.2.2-rc.3` | Earlier release; memory/settings/snapshot formats unchanged |

@@ -31,7 +31,9 @@ test('record and update enforce actual content and list boundaries', () => {
   try {
     const store = new MemoirStore(join(ws.dir, 'store.json'))
     const valid = { section: 'note' as const, content: 'x'.repeat(256 * 1024), tags: Array(64).fill('t'.repeat(128)), supersedes: Array(64).fill('s'.repeat(128)) }
-    const entry = store.record(ws.cwd, valid)
+    assert.equal(validateEntryPayload(valid), undefined)
+    assert.throws(() => store.record(ws.cwd, valid), /候选|candidate/)
+    const entry = store.record(ws.cwd, { ...valid, supersedes: [] })
     assert.equal(entry.content.length, 256 * 1024)
     for (const change of [
       { content: 'x'.repeat(256 * 1024 + 1) },

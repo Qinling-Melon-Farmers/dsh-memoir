@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MemoirStore } from '../lib/store.js'
+import { MemoirStore, entryRevision } from '../lib/store.js'
 import { RetrievalEngine } from '../lib/retrieval.js'
 import { governedRecord } from '../lib/governance.js'
 import { findSimilarMemories, titleSimilarity, tokenJaccard } from '../lib/similarity.js'
@@ -80,7 +80,7 @@ test('governedRecord implements update, supersede, and force-record without auto
       /requires an explicit resolution/,
     )
 
-    const updated = governedRecord(store, retrieval, ws.cwd, proposal, { resolution: 'update', targetId: old.id })
+    const updated = governedRecord(store, retrieval, ws.cwd, proposal, { resolution: 'update', targetId: old.id, expectedRevision: entryRevision(old) })
     assert.equal(updated.action, 'updated')
     assert.equal(updated.entry?.id, old.id)
     assert.equal(updated.entry?.content, proposal.content)
@@ -89,6 +89,7 @@ test('governedRecord implements update, supersede, and force-record without auto
     const superseded = governedRecord(store, retrieval, ws.cwd, { ...proposal, content: '查询缓存改为动态 LRU 容量。' }, {
       resolution: 'supersede',
       targetId: old.id,
+      expectedRevision: entryRevision(updated.entry!),
       source: { sessionId: 's-v056', turnId: 9 },
     })
     assert.equal(superseded.action, 'superseded')

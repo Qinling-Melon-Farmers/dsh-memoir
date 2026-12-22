@@ -14,12 +14,13 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { MEMOIR_STATUSES, SECTION_KEYS, formatTime, projectTitle, validateEntryUpdate } from './store.js'
+import { entryRevision, MEMOIR_STATUSES, SECTION_KEYS, formatTime, projectTitle, validateEntryUpdate } from './store.js'
 import type { EntryUpdate, MemoirEntry, MemoirSource, MemoirStore } from './store.js'
 import type { RetrievalEngine } from './retrieval.js'
 import { governedRecord, type RecordResolution } from './governance.js'
+import { findRelatedMemories } from './similarity.js'
 import type { SimilarityCandidate } from './similarity.js'
-import { DEFAULT_MEMOIR_LANGUAGE, hostCopy, languageFrom, sectionCopy } from './i18n.js'
+import { maintenanceCopy, DEFAULT_MEMOIR_LANGUAGE, hostCopy, languageFrom, sectionCopy } from './i18n.js'
 import type { MemoirLanguage, MemoirLanguageSource } from './i18n.js'
 import type { MemoirActivity } from './activity.js'
 import { writeReceiptMeta } from './activity.js'
@@ -97,7 +98,7 @@ export function renderEntryFull(entry: MemoirEntry, language: MemoirLanguage = D
   const label = sectionCopy(entry.section, language).label
   const when = formatTime(entry.time)
   const head = entry.title !== undefined ? entry.title + ' — ' : ''
-  return '- [' + when + '] [' + label + '] ' + head + entry.content
+  return '- [' + entry.id + '] [' + when + '] [' + label + '] ' + head + entry.content
 }
 
 /** Compact one-line entry (id + title + collapsed single-line content). */
@@ -178,6 +179,7 @@ function candidateValue(candidate: SimilarityCandidate) {
     : candidate.entry.content
   return {
     id: candidate.entry.id,
+    revision: entryRevision(candidate.entry),
     kind: candidate.kind,
     ...(candidate.entry.title !== undefined ? { title: candidate.entry.title } : {}),
     content,
@@ -195,7 +197,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
   const initial = hostCopy(currentLanguage()).record
   return defineTool({
     name: 'memoir_record',
-    description: initial.description,
+    description: initial.description + ' ' + hostCopy(currentLanguage()).guidance,
     parameters: {
       section: {
         type: 'string',
@@ -233,6 +235,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
         enum: ['update', 'supersede', 'force-record'],
         description: initial.resolution,
       },
+      expectedRevision: { type: 'string', description: maintenanceCopy[currentLanguage()].revision },
       targetId: {
         type: 'string',
         description: initial.targetId,
@@ -252,6 +255,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
           projectFile: { type: 'string' },
           globalIndex: { type: 'string' },
           recordedAt: { type: 'string' },
+          related: { type: 'string' },
           candidates: {
             type: 'array',
             required: true,
@@ -260,6 +264,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
               additionalProperties: false,
               properties: {
                 id: { type: 'string', required: true },
+                revision: { type: 'string', required: true },
                 kind: { type: 'string', required: true, enum: ['duplicate', 'conflict'] },
                 title: { type: 'string' },
                 content: { type: 'string', required: true },
@@ -278,15 +283,15 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
         const copy = hostCopy(currentLanguage()).record
         if (value.action === 'needs-resolution') {
           const candidates = value.candidates.map((candidate) =>
-            `- ${candidate.kind} [${candidate.id}] ${candidate.title ?? candidate.content.slice(0, 80)} ` +
+            `- ${candidate.kind} [${candidate.id}] revision=${candidate.revision} ${candidate.title ?? ''} ${candidate.content.slice(0, 140)} ` +
             `(score=${candidate.score.toFixed(3)}, bm25=${candidate.bm25.toFixed(3)}, title=${candidate.titleSimilarity.toFixed(3)}, jaccard=${candidate.tokenJaccard.toFixed(3)})`,
           ).join('\n')
           return text(
-            `${copy.needsResolution(value.candidates.length)}\n${candidates}\n${copy.resolutionInstruction}`,
+            `${copy.needsResolution(value.candidates.length)}\n${candidates}\n${copy.resolutionInstruction} expectedRevision: ${maintenanceCopy[currentLanguage()].revision}`,
           )
         }
         const verb = value.action === 'updated' ? copy.updated : value.action === 'superseded' ? copy.superseded : copy.recorded
-        return text(verb + ' [' + value.section + '] ' + (value.title !== undefined && value.title !== '' ? value.title + ' ' : '') + '(id: ' + value.id + ')')
+        return text(verb + ' [' + value.section + '] ' + (value.title !== undefined && value.title !== '' ? value.title + ' ' : '') + '(id: ' + value.id + ')' + (value.related ? '\n' + value.related : ''))
       },
     },
     async execute(args, exec) {
@@ -297,6 +302,8 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
       if (cwd === undefined) {
         throw new Error(hostCopy(language).record.noWorkspace)
       }
+      const related = !args.resolution && !args.supersedes?.length
+        ? findRelatedMemories(retrieval, cwd, { section: args.section, content: args.content, title: args.title }).slice(0, 2) : []
       const { value: result, persisted } = trackWrite(store, exec, hooks, () => governedRecord(store, retrieval, cwd, {
         section: args.section,
         ...(args.title !== undefined ? { title: args.title } : {}),
@@ -309,6 +316,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
         source: resolveMemorySource(exec, hooks),
         language,
         ...(args.resolution !== undefined ? { resolution: args.resolution as RecordResolution } : {}),
+        expectedRevision: args.expectedRevision,
         ...(args.targetId !== undefined ? { targetId: args.targetId } : {}),
       }))
       const candidates = result.candidates.map(candidateValue)
@@ -327,6 +335,7 @@ export function memoirRecordTool(store: MemoirStore, retrieval: RetrievalEngine,
         projectFile: store.projectFilePath(cwd),
         globalIndex: store.path,
         recordedAt: formatTime(entry.time),
+        ...(related.length ? { related: maintenanceCopy[language].related + ' ' + related.map(c => '[' + c.entry.id + '] ' + (c.entry.title || c.entry.content).slice(0, 64)).join(' · ') } : {}),
         candidates,
       }
     },
@@ -341,6 +350,7 @@ export function memoirUpdateTool(store: MemoirStore, languageSource: MemoirLangu
     name: 'memoir_update',
     description: initial.description,
     parameters: {
+      expectedRevision: { type: 'string', description: maintenanceCopy[currentLanguage()].revision },
       id: {
         type: 'string',
         required: true,
@@ -417,7 +427,7 @@ export function memoirUpdateTool(store: MemoirStore, languageSource: MemoirLangu
       }
       const validation = validateEntryUpdate(patch, language)
       if (validation !== undefined) throw new Error(validation)
-      const { value: entry, persisted } = trackWrite(store, exec, hooks, () => store.update(cwd, args.id, patch))
+      const { value: entry, persisted } = trackWrite(store, exec, hooks, () => store.update(cwd, args.id, patch, { expectedRevision: args.expectedRevision, sourceSession: exec?.agent?.id === undefined ? undefined : String(exec.agent.id) }))
       if (entry === undefined) throw new Error(copy.notFound(args.id))
       return { id: entry.id, section: entry.section, status: entry.status ?? 'active', updated: true, persisted }
     },
@@ -445,6 +455,7 @@ export function memoirReadTool(
     name: 'memoir_read',
     description: initialCopy.description(initial.defaultLimit),
     parameters: {
+      id: { type: 'string', description: maintenanceCopy[currentLanguage()].id },
       scope: {
         type: 'string',
         enum: ['project', 'global', 'all'],
@@ -487,6 +498,14 @@ export function memoirReadTool(
       const scope = args.scope ?? 'project'
       const cwd = resolveWorkspace(exec)
       const detail = args.detail ?? 'compact'
+      if (args.id !== undefined) {
+        if (!cwd || scope !== 'project' || args.query !== undefined || args.section !== undefined ||
+          !args.id.trim() || hooks?.projectFilter?.()(cwd) === false) throw new Error(maintenanceCopy[language].id)
+        const entry = store.entries(cwd).find(e => e.id === args.id && (e.status ?? 'active') === 'active')
+        if (!entry) return { text: copy.projectEmpty(cwd, true) }
+        const line = detail === 'full' ? renderEntryFull(entry, language) : renderEntryCompact(entry)
+        return { text: ('revision=' + entryRevision(entry) + '\n' + line).slice(0, READ_OUTPUT_MAX_CHARS) }
+      }
       const rawLimit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.floor(args.limit) : defaultLimit
       const limit = Math.min(maxLimit, Math.max(1, rawLimit))
       const renderEntry = detail === 'full'

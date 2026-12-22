@@ -3,7 +3,7 @@
  * system-prompt injection under a token budget, and renders it compactly.
  *
  * Deterministic: fixed entries + budget + clock + language produce the same text (a
- * requirement for stable prompt prefixes). No ids / sessionIds / timestamps /
+ * requirement for stable prompt prefixes). Include stable entry IDs. No sessionIds / timestamps /
  * repeated section labels in the injected text — those burn tokens without
  * changing behavior.
  */
@@ -98,11 +98,11 @@ export function rankEntries(entries: MemoirEntry[], now = Date.now()): ScoredEnt
     .sort((a, b) => b.score - a.score || b.entry.time - a.entry.time || a.entry.id.localeCompare(b.entry.id))
 }
 
-/** Compact bullet for one entry: title prefix + content (no ids/timestamps). */
+/** Compact bullet for one entry: stable ID + title + content. */
 export function compactLine(entry: MemoirEntry, language?: MemoirLanguage): string {
   const separator = language === undefined || language === 'zh' ? '：' : ': '
   const head = entry.title !== undefined && entry.title !== '' ? entry.title + separator : ''
-  return '- ' + head + entry.content.replace(/\s+/g, ' ').trim()
+  return '- [' + entry.id + '] ' + head + entry.content.replace(/\s+/g, ' ').trim()
 }
 
 /** The injected header line. */

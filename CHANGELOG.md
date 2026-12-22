@@ -2,6 +2,24 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.11.0] - 2026-12-23
+
+### 中文
+
+- **延续上次的工作。** Hot Memory 和召回结果显示稳定 ID。助手可以用 `memoir_read(id)` 核对当前项目的活跃记忆，通过 `memoir_update` 补充进度。规则发生变化时，可用 `supersedes` 保留旧结论及来源。同样的事实建议跳过，适用环境不同的规则可以并存。
+- **整理已有记录。** 打开「记忆 → 记忆体检」检查疑似重复、冲突和至少 90 天未更新的条目。检查只读。核对正文与来源后，可逐条编辑、归档、保留一条并替代另一条，或暂时忽略。弱相关建议不阻止新增。
+- **防止并发覆盖。** 确认相似候选时，`update` 和 `supersede` 需回传候选的 `expectedRevision`。如果目标已变化，重新读取并确认。体检同时核对保留项和替代目标，阻止自我替代和循环关系。
+- **检查维护效果。** 诊断页增加当前进程内的新增、更新、替代、冲突和蒸馏统计。工具与蒸馏指引支持中、英、德、俄四种语言。现有项目设置和记忆继续可用。
+- 已验证 DSH `0.3.0-rc.4`。升级后重新加载对应宿主，新会话使用带 ID 的记忆快照。旧会话的冻结前缀保持不变。历史日志修复工具仍不支持 0.3.0 系列。
+
+### English
+
+- **Continue across sessions.** Hot Memory and recall results include stable IDs. Assistants can check an active project entry with `memoir_read(id)`, extend it with `memoir_update`, or use `supersedes` to preserve the history of a changed decision. Guidance distinguishes repeated facts from rules that apply to different environments.
+- **Review your records.** Open Memory → Memory health for a read-only scan of possible duplicates, conflicts and records unchanged for at least 90 days. Compare text and sources before editing, archiving, keeping one and superseding the other, or dismissing a suggestion. Weak matches do not block saves.
+- **Prevent stale writes.** Clients resolving a candidate with `update` or `supersede` must return its `expectedRevision`. Read and confirm again after a conflict. Health actions check both records and reject self-replacement and cycles.
+- **Measure maintenance.** Diagnostics include process-local write, conflict and distillation counters. Agent guidance is available in Chinese, English, German and Russian. Existing project settings and records carry over.
+- Verified on DSH `0.3.0-rc.4`. Reload the host and open a new session for ID-bearing snapshots. Frozen prefixes in existing sessions stay unchanged. Legacy log recovery remains unavailable on 0.3.0.
+
 ## [0.10.1] - 2026-12-14
 
 ### 中文

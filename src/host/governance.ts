@@ -1,10 +1,10 @@
 /** Explicit update / supersede / force-record protocol for v0.5.6. */
 
 import type { EntryPayload, EntryUpdate, MemoirEntry, MemoirSource, MemoirStore } from './store.js'
-import { validateEntryPayload } from './store.js'
+import { entryRevision, validateEntryPayload } from './store.js'
 import type { RetrievalEngine } from './retrieval.js'
 import { findSimilarMemories, type SimilarityCandidate } from './similarity.js'
-import { hostCopy, reliabilityCopy } from './i18n.js'
+import { hostCopy } from './i18n.js'
 import type { MemoirLanguage } from './i18n.js'
 
 export type RecordResolution = 'update' | 'supersede' | 'force-record'
@@ -21,6 +21,7 @@ export interface GovernedRecordResult {
 export interface GovernedRecordOptions {
   source?: MemoirSource
   resolution?: RecordResolution
+  expectedRevision?: string
   targetId?: string
   language?: MemoirLanguage
 }
@@ -91,27 +92,31 @@ export function governedRecord(
   const observed = options.resolution === 'update' || options.resolution === 'supersede'
     ? currentCandidates(store, retrieval, cwd, payload).find((candidate) => candidate.entry.id === options.targetId)
     : undefined
-  const observedTarget = observed === undefined ? undefined : JSON.stringify(observed.entry)
+  const observedTarget = observed === undefined ? undefined : entryRevision(observed.entry)
   return store.withMutationLock(() => {
     const candidates = currentCandidates(store, retrieval, cwd, payload)
     if (options.resolution === undefined && options.targetId !== undefined) {
       throw new Error(copy.resolutionRequired)
     }
+    if (options.expectedRevision !== undefined && options.targetId &&
+      !candidates.some(c => c.entry.id === options.targetId && entryRevision(c.entry) === options.expectedRevision)) store.stale(language)
     if (options.resolution === undefined && candidates.length > 0) {
+      store.maintenance.candidates += candidates.length
+      store.maintenance.unresolved++
       return { action: 'needs-resolution', recorded: false, candidates }
     }
 
     if (options.resolution === 'update') {
       const target = requireTarget(store, cwd, options.targetId, candidates, language)
-      if (observedTarget === undefined || observedTarget !== JSON.stringify(target)) throw new Error(reliabilityCopy(language).candidateChanged)
-      const entry = store.update(cwd, target.id, updatePatch(payload))
+      if (observedTarget !== entryRevision(target) || options.expectedRevision !== entryRevision(target)) store.stale(language)
+      const entry = store.update(cwd, target.id, updatePatch(payload), { sourceSession: options.source?.sessionId })
       if (entry === undefined) throw new Error(copy.updateMissing(target.id))
       return { action: 'updated', recorded: false, entry, candidates }
     }
 
     if (options.resolution === 'supersede') {
       const target = requireTarget(store, cwd, options.targetId, candidates, language)
-      if (observedTarget === undefined || observedTarget !== JSON.stringify(target)) throw new Error(reliabilityCopy(language).candidateChanged)
+      if (observedTarget !== entryRevision(target) || options.expectedRevision !== entryRevision(target)) store.stale(language)
       const supersedes = [...new Set([...(payload.supersedes ?? []), target.id])]
       const entry = store.record(cwd, { ...payload, supersedes }, options.source)
       return { action: 'superseded', recorded: true, entry, candidates }
@@ -119,7 +124,8 @@ export function governedRecord(
 
     if (options.resolution === 'force-record') {
       if (options.targetId !== undefined) throw new Error(copy.forceTargetUnused)
-      const entry = store.record(cwd, payload, options.source)
+      if (payload.supersedes?.length) throw new Error(copy.forceTargetUnused)
+      const entry = store.record(cwd, payload, options.source, { force: true })
       return { action: 'force-recorded', recorded: true, entry, candidates }
     }
 

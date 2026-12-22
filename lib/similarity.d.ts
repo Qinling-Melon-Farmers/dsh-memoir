@@ -47,3 +47,16 @@ export declare function titleSimilarity(left?: string, right?: string): number;
  * BM25 magnitudes are not comparable across different queries.
  */
 export declare function findSimilarMemories(retrieval: RetrievalEngine, cwd: string, payload: EntryPayload, limit?: 5): SimilarityCandidate[];
+/** Weak lexical suggestions only; callers must not treat these as write blockers. */
+export declare function findRelatedMemories(retrieval: RetrievalEngine, cwd: string, payload: EntryPayload, limit?: 5): Array<Omit<SimilarityCandidate, 'kind'> & {
+    kind: 'related';
+}>;
+export interface ProjectHealthFinding {
+    kind: 'duplicate' | 'conflict' | 'stale';
+    id: string;
+    otherId?: string;
+    score: number;
+    reasons: string[];
+}
+/** The caller supplies the project entries; postings bound work even for common terms. */
+export declare function inspectProjectHealth(retrieval: RetrievalEngine, cwd: string, entries: MemoirEntry[], now: number): ProjectHealthFinding[];

@@ -11,7 +11,8 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
-import { MEMOIR_STATUSES, SECTIONS, SECTION_KEYS, projectKey, projectTitle, validateEntryPayload, validateEntryUpdate } from './store.js'
+import { inspectProjectHealth } from './similarity.js'
+import { entryRevision, StaleEntry, MEMOIR_STATUSES, SECTIONS, SECTION_KEYS, projectKey, projectTitle, validateEntryPayload, validateEntryUpdate } from './store.js'
 import type { CacheStats, EntryPayload, EntryUpdate, MemoirEntry, MemoirStatus, MemoirStore } from './store.js'
 import type { RetrievalDiagnostics, RetrievalEngine } from './retrieval.js'
 import { governedRecord, type RecordResolution } from './governance.js'
@@ -123,6 +124,7 @@ function entryFilter(section: string | undefined, query: string, status: MemoirS
 function wireEntry(entry: MemoirEntry) {
   return {
     ...entry,
+    revision: entryRevision(entry),
     // Keep the pre-v4 wire alias during the migration window. The store's
     // canonical provenance is entry.source.
     ...(entry.source?.sessionId !== undefined ? { sessionId: entry.source.sessionId } : {}),
@@ -276,6 +278,19 @@ export function makeRoutes(
         }
         const path = url.searchParams.get('path') ?? undefined
         json(res, OK(diagnostics(path)))
+        return
+      }
+      if (pathname === '/api/dsh-memoir/health' && retrieval) {
+        const path = url.searchParams.get('path')
+        if (!path || !validPath(path)) { json(res, FAIL(BAD_REQUEST), 400); return }
+        if ((allowedWorkspace && !allowedWorkspace(path)) || (scopes && !scopes.projectFilter()(path))) {
+          json(res, FAIL({ code: 'forbidden', message: copy.forbiddenPath }), 403)
+          return
+        }
+        const rows = store.entries(path).filter(e => (e.status ?? 'active') === 'active')
+        const items = inspectProjectHealth(retrieval, path, rows, Date.now())
+        const ids = new Set(items.flatMap(item => [item.id, item.otherId]))
+        json(res, OK({ items, entries: rows.filter(row => ids.has(row.id)).map(wireEntry) }))
         return
       }
       if (pathname === '/api/dsh-memoir/project') {
@@ -436,15 +451,20 @@ export function makeRoutes(
           ? { action: 'recorded' as const, recorded: true, entry: store.record(path, recordPayload as EntryPayload), candidates: [] }
           : governedRecord(store, retrieval, path, recordPayload as EntryPayload, {
               ...(resolution !== undefined ? { resolution: resolution as RecordResolution } : {}),
+              expectedRevision: strField(payload, 'expectedRevision') ?? undefined,
               ...(targetId !== undefined ? { targetId } : {}),
               language,
             })
       } catch (error) {
+        if (error instanceof StaleEntry) {
+          json(res, FAIL({ code: 'conflict', message: error.message }), 409)
+          return
+        }
         const message = error instanceof Error ? error.message : copy.invalidResolution
         json(res, FAIL({ code: 'bad-request', message }), 400)
         return
       }
-      json(res, OK(result))
+      json(res, OK({ ...result, candidates: result.candidates.map(c => ({ ...c, revision: entryRevision(c.entry) })) }))
       return
     }
 
@@ -465,8 +485,16 @@ export function makeRoutes(
         json(res, FAIL({ code: 'bad-request', message: validation }), 400)
         return
       }
-      const entry = store.update(path, id, patch as EntryUpdate)
-      json(res, OK({ entry: entry ?? null, updated: entry !== undefined }))
+      try {
+        const entry = store.update(path, id, patch as EntryUpdate, {
+          expectedRevision: record.expectedRevision as string | undefined,
+          targetRevisions: record.targetRevisions as Record<string, string> | undefined,
+        })
+        json(res, OK({ entry: entry ? wireEntry(entry) : null, updated: entry !== undefined }))
+      } catch (error) {
+        if (!(error instanceof StaleEntry)) throw error
+        json(res, FAIL({ code: 'conflict', message: error.message }), 409)
+      }
       return
     }
 

@@ -14,6 +14,7 @@ export interface GovernedRecordResult {
 export interface GovernedRecordOptions {
     source?: MemoirSource;
     resolution?: RecordResolution;
+    expectedRevision?: string;
     targetId?: string;
     language?: MemoirLanguage;
 }
