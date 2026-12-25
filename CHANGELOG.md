@@ -2,6 +2,18 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.11.1] - 2026-12-25
+
+### 中文
+
+- 新增 DSH `0.4.0-alpha.1` 支持，保留原有宿主版本兼容性。记忆与项目设置继续沿用。该宿主暂不支持历史日志修复。
+- α1 需要 Node.js `^24.22.3 || >=26.13.1`。后续预览版需另行验证。已验证官方安装兼容检查、SQLite 和压缩 JSONL 会话重开。
+
+### English
+
+- Adds support for DSH `0.4.0-alpha.1` and retains previously supported hosts. Existing memories and settings carry over. Legacy log repair remains unavailable on this host.
+- Alpha.1 requires Node.js `^24.22.3 || >=26.13.1`. Later previews require separate verification. Verified official compatibility checks and cold reopens for SQLite and compressed JSONL sessions.
+
 ## [0.11.0] - 2026-12-23
 
 ### 中文

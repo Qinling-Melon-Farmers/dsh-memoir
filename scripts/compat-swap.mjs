@@ -43,10 +43,11 @@ if (target === 'restore') {
   // The executor was split out with the 0.2.2 SDK. Older fixtures use the
   // executor built into AgentLoop and must not install an incompatible peer tree.
   const [, major, minor, patch] = /^(\d+)\.(\d+)\.(\d+)/.exec(target)
+  const usesSessionStore = target.startsWith('0.3.0-') || target === '0.4.0-alpha.1'
   const modern = Number(major) > 0 || Number(minor) > 2 || (Number(minor) === 2 && Number(patch) >= 2)
   manifest.devDependencies['@deepseek-ai/cordis'] = modern ? '~4.1.0' : '~4.0.5'
   // Projection's schema types follow the SDK's pinned Zod version.
-  manifest.devDependencies.zod = /^0\.2\.2-rc\.(?:[2-9]|\d{2,})$/.test(target) || /^0\.2\.3-/.test(target) || target.startsWith('0.3.0-') ? '4.6.6' : '4.4.3'
+  manifest.devDependencies.zod = /^0\.2\.2-rc\.(?:[2-9]|\d{2,})$/.test(target) || /^0\.2\.3-/.test(target) || usesSessionStore ? '4.6.6' : '4.4.3'
   manifest.devDependencies['@deepseek-ai/cordis-plugin-include'] = modern ? '~1.1.0' : '~1.0.10'
   manifest.devDependencies['@deepseek-ai/cordis-plugin-loader'] = modern ? '~1.1.0' : '~1.0.6'
   manifest.devDependencies['@deepseek-ai/cordis-plugin-group'] = modern ? '~1.1.0' : '~1.0.5'
@@ -57,18 +58,27 @@ if (target === 'restore') {
   else delete manifest.devDependencies['@deepseek-ai/dsh-tool-executor-native']
   delete manifest.devDependencies['@deepseek-ai/dsh-tool-registry-native']
   delete manifest.devDependencies['@deepseek-ai/dsh-session-persistence-sqlite']
-  if (target === '0.2.3-alpha.3' || target.startsWith('0.3.0-')) {
+  if (target === '0.2.3-alpha.3' || usesSessionStore) {
     manifest.devDependencies['@deepseek-ai/cordis'] = '~4.2.0-alpha.2'
     for (const name of ['include', 'loader', 'group']) manifest.devDependencies[`@deepseek-ai/cordis-plugin-${name}`] = '~1.2.0-alpha.2'
     manifest.devDependencies['@deepseek-ai/schemastery'] = '~3.20.0-alpha.2'
     delete manifest.devDependencies['@deepseek-ai/dsh-tool-executor-native']
     manifest.devDependencies['@deepseek-ai/dsh-tool-registry-native'] = target
     manifest.devDependencies['@deepseek-ai/dsh-session-persistence-sqlite'] = target
-    if (target.startsWith('0.3.0-')) {
+    if (usesSessionStore) {
       for (const name of ['session-store', 'session-data', 'session-data-persisted']) manifest.devDependencies['@deepseek-ai/dsh-' + name] = target
       manifest.devDependencies.zod = '4.6.6'
-      for (const [name, range] of Object.entries(manifest.devDependencies)) {
-        if (name.startsWith('@deepseek-ai/')) manifest.devDependencies[name] = range.replace('-alpha.2', '')
+      if (target === '0.4.0-alpha.1') {
+        // Do not let pnpm reuse automatically installed peers from the baseline lock.
+        for (const name of ['subprocess', 'sandbox-policy', 'host-plugin-inventory', 'http-proxy']) manifest.devDependencies['@deepseek-ai/dsh-' + name] = target
+        // Match the prerelease Cordis family shipped with this host.
+        manifest.devDependencies['@deepseek-ai/cordis'] = '4.2.2-alpha.3'
+        for (const name of ['include', 'loader', 'group']) manifest.devDependencies['@deepseek-ai/cordis-plugin-' + name] = '1.2.2-alpha.3'
+        manifest.devDependencies['@deepseek-ai/schemastery'] = '3.20.2-alpha.3'
+      } else {
+        for (const [name, range] of Object.entries(manifest.devDependencies)) {
+          if (name.startsWith('@deepseek-ai/')) manifest.devDependencies[name] = range.replace('-alpha.2', '')
+        }
       }
     }
   }

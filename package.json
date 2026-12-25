@@ -1,11 +1,11 @@
 {
   "name": "dsh-memoir",
   "description": "DeepSeek Harness (DSH) local-first cross-session project memory: bounded cache-friendly Hot Memory, BM25 recall/cache, provenance, lifecycle and bilingual Web GUI; no embeddings, external service or bundled runtime dependencies.",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "type": "module",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0"
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1"
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -20,7 +20,7 @@
   },
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0"
+      "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -39,8 +39,8 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

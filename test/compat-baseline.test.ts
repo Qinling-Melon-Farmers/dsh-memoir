@@ -96,16 +96,16 @@ function satisfiesRange(range: string, version: string): boolean {
   return range.split('||').some((clause) => satisfiesClause(parsed, clause.trim()))
 }
 
-test('official DSH checks the published host range', { skip: !process.env.DSH_COMPAT_SWAP?.startsWith('0.3.0-rc.') }, async () => {
+test('official DSH checks the published host range', { skip: process.env.DSH_COMPAT_SWAP !== '0.4.0-alpha.1' && !process.env.DSH_COMPAT_SWAP?.startsWith('0.3.0-rc.') }, async () => {
   const sdk = '@deepseek-ai/dsh-app-boot'
   const { evaluatePluginCompatibility: check } = await import(sdk)
   const manifest = packageJson
   const version = process.env.DSH_COMPAT_SWAP!
 
-  for (const v of [version, '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4', '0.3.0-rc.99', '0.3.0']) {
+  for (const v of [version, '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4', '0.4.0-alpha.1', '0.3.0-rc.99', '0.3.0']) {
     assert.equal(check(manifest, {}, v), undefined, v)
   }
-  for (const v of ['0.1.7-rc.2', '0.3.1-alpha.1', '0.3.1']) {
+  for (const v of ['0.1.7-rc.2', '0.3.1-alpha.1', '0.3.1', '0.4.0-alpha.2', '0.4.0']) {
     assert.equal(check(manifest, {}, v)?.requirements['engines.dsh'], manifest.engines.dsh, v)
   }
 })
@@ -114,7 +114,7 @@ test('alpha declaration admits the verified release and rejects untested prerele
   const range = packageJson.dsh!.engines!.dsh!
   assert.equal(satisfiesRange(range, '0.2.3-alpha.3'), true)
   assert.equal(range, packageJson.engines.dsh)
-  for (const v of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4', '0.3.0-rc.20', '0.3.0']) assert.ok(satisfiesRange(range, v))
+  for (const v of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4', '0.4.0-alpha.1', '0.3.0-rc.20', '0.3.0']) assert.ok(satisfiesRange(range, v))
   for (const version of ['0.3.0-alpha.1', '0.3.1-0', '0.3.1-rc.1', '0.3.1', '0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.3-rc.1']) {
     assert.equal(satisfiesRange(range, version), false)
   }

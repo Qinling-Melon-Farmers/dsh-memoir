@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('Unsupported historical repair fails closed without changing source bytes', {
-  skip: !(process.env.DSH_COMPAT_SWAP === '0.2.3-alpha.3' || process.env.DSH_COMPAT_SWAP?.startsWith('0.3.0-') === true),
+  skip: !(process.env.DSH_COMPAT_SWAP === '0.4.0-alpha.1' || process.env.DSH_COMPAT_SWAP === '0.2.3-alpha.3' || process.env.DSH_COMPAT_SWAP?.startsWith('0.3.0-') === true),
 }, async () => {
   const script = new URL('../scripts/repair-session-receipts.mjs', import.meta.url).href
   const { repairSessionReceipts } = await import(script)
