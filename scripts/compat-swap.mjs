@@ -43,7 +43,7 @@ if (target === 'restore') {
   // The executor was split out with the 0.2.2 SDK. Older fixtures use the
   // executor built into AgentLoop and must not install an incompatible peer tree.
   const [, major, minor, patch] = /^(\d+)\.(\d+)\.(\d+)/.exec(target)
-  const usesSessionStore = target.startsWith('0.3.0-') || target === '0.4.0-alpha.1'
+  const usesSessionStore = target.startsWith('0.3.0-') || target.startsWith('0.4.0-')
   const modern = Number(major) > 0 || Number(minor) > 2 || (Number(minor) === 2 && Number(patch) >= 2)
   manifest.devDependencies['@deepseek-ai/cordis'] = modern ? '~4.1.0' : '~4.0.5'
   // Projection's schema types follow the SDK's pinned Zod version.
@@ -68,13 +68,13 @@ if (target === 'restore') {
     if (usesSessionStore) {
       for (const name of ['session-store', 'session-data', 'session-data-persisted']) manifest.devDependencies['@deepseek-ai/dsh-' + name] = target
       manifest.devDependencies.zod = '4.6.6'
-      if (target === '0.4.0-alpha.1') {
+      if (target.startsWith('0.4.0-')) {
         // Do not let pnpm reuse automatically installed peers from the baseline lock.
         for (const name of ['subprocess', 'sandbox-policy', 'host-plugin-inventory', 'http-proxy']) manifest.devDependencies['@deepseek-ai/dsh-' + name] = target
-        // Match the prerelease Cordis family shipped with this host.
-        manifest.devDependencies['@deepseek-ai/cordis'] = '4.2.2-alpha.3'
-        for (const name of ['include', 'loader', 'group']) manifest.devDependencies['@deepseek-ai/cordis-plugin-' + name] = '1.2.2-alpha.3'
-        manifest.devDependencies['@deepseek-ai/schemastery'] = '3.20.2-alpha.3'
+        const rc = target.startsWith('0.4.0-rc.')
+        manifest.devDependencies['@deepseek-ai/cordis'] = rc ? '~4.3.0' : '4.2.2-alpha.3'
+        for (const name of ['include', 'loader', 'group']) manifest.devDependencies['@deepseek-ai/cordis-plugin-' + name] = rc ? '~1.3.0' : '1.2.2-alpha.3'
+        manifest.devDependencies['@deepseek-ai/schemastery'] = rc ? '~3.21.0' : '3.20.2-alpha.3'
       } else {
         for (const [name, range] of Object.entries(manifest.devDependencies)) {
           if (name.startsWith('@deepseek-ai/')) manifest.devDependencies[name] = range.replace('-alpha.2', '')

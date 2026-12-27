@@ -2,6 +2,18 @@
 
 本文件记录 dsh-memoir 每个已发布版本的主要变化。历史版本条目依据对应 Git tag、release 注释和版本提交整理。
 
+## [0.11.2] - 2026-12-27
+
+### 中文
+
+- 新增 DSH `0.4.0-rc.1` 支持，保留此前的兼容范围。新增声明覆盖同一 0.4.0 发行线的后续 RC 和正式版，目前实测到 RC.1。历史日志修复仍不支持该宿主。
+- 更新官方 SDK 测试，兼容新的 Agent 创建接口。
+
+### English
+
+- Added DSH `0.4.0-rc.1` support while retaining previous hosts. The range admits later 0.4.0 RCs and the final 0.4.0 release. Only RC.1 has been tested in this range. Legacy log repair remains unavailable on this host.
+- Updated SDK tests to exercise the new Agent creation API.
+
 ## [0.11.1] - 2026-12-25
 
 ### 中文

@@ -12,7 +12,7 @@ No embeddings, vector database or cloud memory service. The npm package bundles 
 
 ## Quick installation
 
-**0.11.1 (2026-12-25)** Adds support for DSH `0.4.0-alpha.1` and retains previously supported hosts. Existing memories and settings carry over. Legacy log repair remains unavailable on this host.
+**0.11.2 (2026-12-27)** Adds support for DSH `0.4.0-rc.1` and retains previously supported hosts. Existing memories and settings carry over. Legacy log repair remains unavailable on this host.
 
 DSH 0.3.0 RC requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before upgrading. Historical log repair is unavailable on this RC.
 
@@ -20,10 +20,10 @@ DSH 0.3.0 RC requires Node.js `^24.22.3 || >=26.13.1`. Back up DSH_HOME before u
 
 ```sh
 npm install --global @deepseek-ai/dsh@0.3.0-rc.4
-dsh plugin --profile web add dsh-memoir@0.11.1
+dsh plugin --profile web add dsh-memoir@0.11.2
 ```
 
-**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.11.1`.
+**Desktop:** check the desktop application's bundled DSH host version first; updating the global CLI does not replace that host. Add the npm package `dsh-memoir@0.11.2`.
 
 Web and Desktop manage plugin installation and activation separately. They share memory and settings files when using the same DSH_HOME and data paths; different homes or machines do not sync automatically. Reload the plugin after installation or upgrade, restarting the relevant `dsh web` or desktop application if needed. Refreshing a page alone does not reload host plugins. If the UI is missing, check the profile and host version first.
 
@@ -229,12 +229,13 @@ Apply holds the official session lease with hosts stopped throughout: a same-log
 <details>
 <summary>Expand host ranges, older plugin lines and upgrade limits</summary>
 
-0.11.1's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
+0.11.2's host/peer range is `>=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1 || >=0.4.0-rc.1 <0.4.1-0`. It retains official 0.2.0-rc.1 / rc.2 and 0.2.1-alpha.1 / alpha.2 / rc.2 / rc.3 / rc.4 / rc.5 lines. The range does not verify every included or future build and does not admit 0.2.2-alpha. Runtime compatibility does not imply recovery of arbitrary historical logs.
 
 | Pinned Memoir | DSH range | Notes |
 | --- | --- | --- |
-| `0.11.1` | Range above | Adds 0.4.0-alpha.1 |
-| `0.11.0` | Same except 0.4.0-alpha.1 | Memory health |
+| `0.11.2` | Range above | Adds 0.4.0 RC support |
+| `0.11.1` | Excludes 0.4.0 RCs and final | Supports 0.4.0-alpha.1 |
+| `0.11.0` | Excludes 0.4.0 | Memory health |
 | `0.10.1` | Range above | RC.2 compatibility fix |
 | `0.10.0` | Only RC.1 in the 0.3 series | Project and session controls, existing data retained |
 | `0.9.7` | Range above without 0.3.x; development baseline `0.2.2-rc.3` | Earlier release; memory/settings/snapshot formats unchanged |
