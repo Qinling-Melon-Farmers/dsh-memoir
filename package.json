@@ -22,6 +22,49 @@
     "engines": {
       "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.2.1-alpha.1 <0.2.1 || >=0.2.2-rc.1 <0.2.2 || 0.2.3-alpha.3 || >=0.3.0-rc.1 <0.3.1-0 || 0.4.0-alpha.1 || >=0.4.0-rc.1 <0.4.1-0"
     },
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "dsh-memoir-index",
+        "root": "dshHome",
+        "path": "dsh-memoir.json",
+        "role": "config",
+        "label": {
+          "zh": "Memoir 记忆索引",
+          "en": "Memoir global index"
+        }
+      },
+      {
+        "id": "dsh-memoir-settings",
+        "root": "dshHome",
+        "path": "dsh-memoir.settings.json",
+        "role": "config",
+        "label": {
+          "zh": "Memoir 设置覆盖",
+          "en": "Memoir settings overrides"
+        }
+      },
+      {
+        "id": "dsh-memoir-scopes",
+        "root": "dshHome",
+        "path": "dsh-memoir.settings.json.scopes.json",
+        "role": "config",
+        "label": {
+          "zh": "Memoir 项目范围设置",
+          "en": "Memoir project scopes"
+        }
+      },
+      {
+        "id": "dsh-memoir-snapshots",
+        "root": "dshHome",
+        "path": "dsh-memoir.json.snapshots",
+        "role": "config",
+        "label": {
+          "zh": "Memoir 会话冻结快照",
+          "en": "Memoir session snapshots"
+        }
+      }
+    ],
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
